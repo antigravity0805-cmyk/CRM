@@ -349,6 +349,23 @@ body.crm-menu-reveal > aside, body.crm-menu-reveal > .tabbar {
   #app .login-arrow.login-rewind .retry-progress,#app .login-arrow.login-rewind .retry-progress circle{animation:none!important}
 }
 </style>
+
+<style>
+.login-success-overlay{position:fixed;inset:0;z-index:10000;background:var(--bg);
+  display:grid;place-items:center;animation:login-success-fade 1.15s ease both}
+.login-success-mark{position:relative;width:64px;height:64px;border-radius:50%;
+  background:var(--accent);color:#fff;display:grid;place-items:center;
+  animation:login-success-pop .55s cubic-bezier(.2,.8,.2,1.25) both}
+.login-success-mark svg{position:absolute;width:28px;height:28px;fill:none;stroke:currentColor;
+  stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.login-success-arrow{animation:login-success-turn .55s cubic-bezier(.12,.72,.15,1) both}
+.login-success-check{stroke-dasharray:1;stroke-dashoffset:1;animation:login-success-check .38s .46s ease-out both}
+@keyframes login-success-fade{0%,76%{opacity:1}100%{opacity:0}}
+@keyframes login-success-pop{0%{transform:scale(.72)}65%{transform:scale(1.08)}100%{transform:scale(1)}}
+@keyframes login-success-turn{0%{transform:rotate(0);opacity:1}70%{opacity:1}100%{transform:rotate(360deg);opacity:0}}
+@keyframes login-success-check{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){.login-success-overlay{display:none}}
+</style>
 </head>
 <body>
 <aside>
@@ -593,7 +610,6 @@ function viewLogin() {
       <svg class="retry-progress" viewBox="0 0 44 44" aria-hidden="true">
         <circle cx="22" cy="22" r="19" pathLength="1"/></svg>
     </button>
-    <div class="muted" style="font-size:13px">Доступ выдаёт администратор. Регистрации нет.</div>
   </div>`;
 }
 
@@ -997,6 +1013,51 @@ if ('serviceWorker' in navigator) {
     if (e.key === 'Enter' && (e.target.id === 'l-email' || e.target.id === 'l-pass')) animateLoginButton();
   }, true);
   updateMotion();
+})();
+</script>
+
+<script>
+/* Presentation only: show the transition after the CRM view appears. */
+(() => {
+  const app = document.getElementById('app');
+  if (!app) return;
+  let requested = false, expiry;
+  function begin() {
+    requested = true;
+    clearTimeout(expiry);
+    expiry = setTimeout(() => { requested = false; }, 30000);
+  }
+  document.addEventListener('click', e => {
+    if (e.target.closest('[data-act="login"]')) begin();
+  }, true);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && (e.target.id === 'l-email' || e.target.id === 'l-pass')) begin();
+  }, true);
+  function celebrate() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    document.querySelector('.login-success-overlay')?.remove();
+    const overlay = document.createElement('div');
+    overlay.className = 'login-success-overlay';
+    overlay.setAttribute('role','status');
+    overlay.setAttribute('aria-label','Вход выполнен');
+    overlay.innerHTML = '<div class="login-success-mark">' +
+      '<svg class="login-success-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12h14.5M12.5 5.5 19 12l-6.5 6.5"/></svg>' +
+      '<svg class="login-success-check" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="m5 12 4.5 4.5L19 7"/></svg></div>';
+    document.body.append(overlay);
+    setTimeout(() => overlay.remove(), 1200);
+  }
+  new MutationObserver(() => {
+    if (!requested) return;
+    if (app.querySelector('[data-act="login"]')) {
+      if (app.querySelector('.login-rewind')) requested = false;
+      return;
+    }
+    if (app.querySelector('h1')) {
+      requested = false;
+      clearTimeout(expiry);
+      celebrate();
+    }
+  }).observe(app, {childList:true});
 })();
 </script>
 </body>
