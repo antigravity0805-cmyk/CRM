@@ -166,8 +166,10 @@ async function refreshSession() {
   setSession(j);
   return true;
 }
+const LOGIN_DOMAIN = '@autoservice-crm.app';
 async function doLogin() {
-  const email = document.getElementById('l-email').value.trim();
+  let email = document.getElementById('l-email').value.trim().toLowerCase();
+  if (email && !email.includes('@')) email += LOGIN_DOMAIN;
   const password = document.getElementById('l-pass').value;
   const j = await authCall('token?grant_type=password', {email, password});
   if (!j) { loginError = 'Неверная почта или пароль'; render(); return; }
@@ -241,11 +243,11 @@ function viewLogin() {
   return `
   <div class="card dlg" style="max-width:360px;margin:10vh auto">
     <h2>Вход в CRM</h2>
-    <label>Почта<input id="l-email" type="email" autocomplete="username"></label>
+    <label>Логин<input id="l-email" type="text" autocomplete="username" autocapitalize="off" spellcheck="false"></label>
     <label>Пароль<input id="l-pass" type="password" autocomplete="current-password"></label>
     ${loginError ? `<div style="color:var(--danger);font-size:14px">${loginError}</div>` : ''}
     <button class="btn" data-act="login">Войти</button>
-    <div class="muted" style="font-size:13px">Доступ выдаёт администратор.</div>
+    <div class="muted" style="font-size:13px">Доступ выдаёт администратор. Регистрации нет.</div>
   </div>`;
 }
 
