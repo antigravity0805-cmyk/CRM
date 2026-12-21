@@ -138,7 +138,8 @@ function load() {
   return {contacts: [], deals: [], tasks: []};
 }
 let db = load();
-let synced = {contacts: {}, deals: {}, tasks: {}};
+const SYNC_KEY = 'crm-synced-v1';
+let synced = JSON.parse(localStorage.getItem(SYNC_KEY) || '{"contacts":{},"deals":{},"tasks":{}}');
 
 function snapshot() {
   const s = {};
@@ -182,6 +183,7 @@ function logout() {
   session = null;
   localStorage.removeItem(SESSION_KEY);
   localStorage.removeItem(KEY);
+  localStorage.removeItem(SYNC_KEY);
   db = {contacts: [], deals: [], tasks: []};
   synced = {contacts: {}, deals: {}, tasks: {}};
   render();
@@ -200,25 +202,15 @@ async function sb(method, path, body, prefer, retry = true) {
   return method === 'GET' ? res.json() : null;
 }
 
-async function loadRemote() {
-  if (!session) return;
-  try {
-    const [c, d, t] = await Promise.all(ORDER.map(x => sb('GET', x + '?select=*')));
-    const remoteEmpty = !c.length && !d.length && !t.length;
-    if (remoteEmpty) {
-      if (!db.contacts.length) db = seed();
-    } else {
-      db = {contacts: c.map(MAP.contacts.from), deals: d.map(MAP.deals.from), tasks: t.map(MAP.tasks.from)};
-      synced = snapshot();
-      render();
-    }
-    await saveRemote();
-  } catch (e) { console.error('Supabase load failed', e); }
+function persist() {
+  localStorage.setItem(SYNC_KEY, JSON.stringify(synced));
 }
 
+// Sends local changes to the server. Returns true only if everything was sent.
 async function saveRemote() {
-  if (!session) return;
+  if (!session) return false;
   const cur = snapshot();
+  let ok = true;
   for (const t of ORDER) {
     const upserts = db[t].filter(r => cur[t][r.id] !== synced[t][r.id]).map(MAP[t].to);
     const deletes = Object.keys(synced[t]).filter(id => !(id in cur[t]));
@@ -226,8 +218,30 @@ async function saveRemote() {
       if (upserts.length) await sb('POST', t + '?on_conflict=id', upserts, 'resolution=merge-duplicates,return=minimal');
       if (deletes.length) await sb('DELETE', t + '?id=in.(' + deletes.join(',') + ')', null, 'return=minimal');
       synced[t] = cur[t];
-    } catch (e) { console.error('Supabase save failed', t, e); }
+    } catch (e) { ok = false; console.error('Supabase save failed', t, e); }
   }
+  persist();
+  return ok;
+}
+
+// 1. Send offline changes. 2. If that worked, take the latest data from the server.
+async function loadRemote() {
+  if (!session) return;
+  try {
+    if (!(await saveRemote())) return;
+    const [c, d, t] = await Promise.all(ORDER.map(x => sb('GET', x + '?select=*')));
+    const remoteEmpty = !c.length && !d.length && !t.length;
+    if (remoteEmpty) {
+      if (!db.contacts.length && !db.deals.length && !db.tasks.length) db = seed();
+      synced = {contacts: {}, deals: {}, tasks: {}};
+      if (!(await saveRemote())) return;
+    } else {
+      db = {contacts: c.map(MAP.contacts.from), deals: d.map(MAP.deals.from), tasks: t.map(MAP.tasks.from)};
+      synced = snapshot();
+    }
+    persist();
+    render();
+  } catch (e) { console.error('Supabase load failed', e); }
 }
 
 function save() {
@@ -516,6 +530,7 @@ document.addEventListener('dragend', () => { dragId = null; render(); });
 
 render();
 loadRemote();
+window.addEventListener('online', () => loadRemote());
 </script>
 <script>
 if ('serviceWorker' in navigator) {
