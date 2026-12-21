@@ -101,7 +101,27 @@ h1{font-size:28px}
 .who b{font-weight:600}
 .av{width:36px;height:36px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
 .deal{border-left:3px solid var(--c,var(--line));border-radius:10px;padding:12px 14px}
+.tabbar{display:none}
+.frow{display:grid;grid-template-columns:minmax(90px,130px) 1fr 28px;align-items:center;gap:12px}
+.frow span{font-size:13px;color:var(--muted)}
+.frow b{text-align:right;font-variant-numeric:tabular-nums}
+.ftrack{background:var(--bg);border-radius:6px;height:12px;overflow:hidden}
+.funnel{display:grid;gap:10px;padding:20px 22px}
+.fbar{width:auto;max-width:none;height:100%;min-height:0;border-radius:6px}
 @media (max-width:760px){.hero{grid-template-columns:1fr}}
+@media (max-width:760px){
+  body{grid-template-columns:minmax(0,1fr);padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+  aside{display:none}
+  main{padding:20px 16px}
+  h1{font-size:24px}
+  .funnel{padding:16px}
+  th,td{padding:10px 8px}
+  .tabbar{display:flex;flex-wrap:wrap;position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--panel);border-top:1px solid var(--line);padding:0 4px env(safe-area-inset-bottom,0px)}
+  .tabbar .nav{flex:1;width:auto;text-align:center;padding:12px 2px 10px;font-size:12px;border-left:0;border-top:2px solid transparent;color:var(--muted);min-width:0}
+  .tabbar .nav:hover{color:var(--ink)}
+  .tabbar .nav[aria-current="page"]{color:var(--ink);border-top-color:var(--accent)}
+  .tabbar .sync-m{flex-basis:100%;order:-1;font-size:11px;color:var(--muted);padding:6px 10px 0;text-align:center}
+}
 </style>
 </head>
 <body>
@@ -111,10 +131,18 @@ h1{font-size:28px}
   <button class="nav" data-go="contacts">Контакты</button>
   <button class="nav" data-go="deals">Заказы</button>
   <button class="nav" data-go="tasks">Задачи</button>
-  <div id="sync" style="margin-top:auto;padding:0 12px 10px;font-size:12px;color:#94A3B8"></div>
+  <div class="sync-text" style="margin-top:auto;padding:0 12px 10px;font-size:12px;color:#94A3B8"></div>
   <button class="nav" data-act="logout">Выйти</button>
 </aside>
 <main id="app"></main>
+<nav class="tabbar">
+  <div class="sync-text sync-m"></div>
+  <button class="nav" data-go="dashboard">Главная</button>
+  <button class="nav" data-go="contacts">Контакты</button>
+  <button class="nav" data-go="deals">Заказы</button>
+  <button class="nav" data-go="tasks">Задачи</button>
+  <button class="nav" data-act="logout">Выйти</button>
+</nav>
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
 
 <script>
@@ -226,8 +254,7 @@ async function sb(method, path, body, prefer, retry = true) {
 
 const SYNC_TEXT = {saving: 'Сохраняем…', ok: 'Всё сохранено', error: 'Нет связи: изменения сохранены на этом устройстве и отправятся позже'};
 function setSync(s) {
-  const el = document.getElementById('sync');
-  if (el) el.textContent = SYNC_TEXT[s] || '';
+  document.querySelectorAll('.sync-text').forEach(el => { el.textContent = SYNC_TEXT[s] || ''; });
 }
 
 let rtClient = null, rtTimer = null;
@@ -347,7 +374,8 @@ function viewDashboard() {
   <div class="card funnel">
     ${STAGES.map(([k, l]) => {
       const n = db.deals.filter(d => d.stage === k).length;
-      return `<div class="fstep"><div class="fbar" style="--c:${STAGE_COLOR[k]};height:${Math.min(Math.max(n * 24, 8), 140)}px"></div><b>${n}</b><span>${l}</span></div>`;
+      const max = Math.max(...STAGES.map(([s]) => db.deals.filter(d => d.stage === s).length), 1);
+      return `<div class="frow"><span>${l}</span><div class="ftrack"><div class="fbar" style="--c:${STAGE_COLOR[k]};width:${Math.round(n / max * 100)}%"></div></div><b>${n}</b></div>`;
     }).join('')}
   </div>
   <div class="group">Задачи${dueToday.length ? ` · просрочено или на сегодня: ${dueToday.length}` : ''}</div>
