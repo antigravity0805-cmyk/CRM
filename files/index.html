@@ -92,6 +92,7 @@ dialog::backdrop{background:rgba(10,20,18,.45)}
   <button class="nav" data-go="contacts">Контакты</button>
   <button class="nav" data-go="deals">Заказы</button>
   <button class="nav" data-go="tasks">Задачи</button>
+  <button class="nav" data-act="logout" style="margin-top:auto">Выйти</button>
 </aside>
 <main id="app"></main>
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
@@ -145,15 +146,60 @@ function snapshot() {
   return s;
 }
 
-async function sb(method, path, body, prefer) {
-  const headers = {apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json'};
+const SESSION_KEY = 'crm-session';
+let session = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+let loginError = '';
+
+async function authCall(path, body) {
+  const res = await fetch(SB_URL + '/auth/v1/' + path, {method: 'POST', headers: {apikey: SB_KEY, 'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  if (!res.ok) return null;
+  return res.json();
+}
+function setSession(j) {
+  session = {access_token: j.access_token, refresh_token: j.refresh_token};
+  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+}
+async function refreshSession() {
+  if (!session) return false;
+  const j = await authCall('token?grant_type=refresh_token', {refresh_token: session.refresh_token});
+  if (!j) return false;
+  setSession(j);
+  return true;
+}
+async function doLogin() {
+  const email = document.getElementById('l-email').value.trim();
+  const password = document.getElementById('l-pass').value;
+  const j = await authCall('token?grant_type=password', {email, password});
+  if (!j) { loginError = 'Неверная почта или пароль'; render(); return; }
+  setSession(j);
+  loginError = '';
+  render();
+  await loadRemote();
+}
+function logout() {
+  session = null;
+  localStorage.removeItem(SESSION_KEY);
+  localStorage.removeItem(KEY);
+  db = {contacts: [], deals: [], tasks: []};
+  synced = {contacts: {}, deals: {}, tasks: {}};
+  render();
+}
+
+async function sb(method, path, body, prefer, retry = true) {
+  const headers = {apikey: SB_KEY, Authorization: 'Bearer ' + (session ? session.access_token : SB_KEY), 'Content-Type': 'application/json'};
   if (prefer) headers.Prefer = prefer;
   const res = await fetch(SB_URL + '/rest/v1/' + path, {method, headers, body: body ? JSON.stringify(body) : undefined});
+  if (res.status === 401 && retry && session) {
+    if (await refreshSession()) return sb(method, path, body, prefer, false);
+    logout();
+    throw new Error('session expired');
+  }
   if (!res.ok) throw new Error(await res.text());
   return method === 'GET' ? res.json() : null;
 }
 
 async function loadRemote() {
+  if (!session) return;
   try {
     const [c, d, t] = await Promise.all(ORDER.map(x => sb('GET', x + '?select=*')));
     const remoteEmpty = !c.length && !d.length && !t.length;
@@ -169,6 +215,7 @@ async function loadRemote() {
 }
 
 async function saveRemote() {
+  if (!session) return;
   const cur = snapshot();
   for (const t of ORDER) {
     const upserts = db[t].filter(r => cur[t][r.id] !== synced[t][r.id]).map(MAP[t].to);
@@ -190,9 +237,22 @@ let view = 'dashboard', query = '';
 const contactName = id => (db.contacts.find(c => c.id === id) || {}).name || '—';
 
 /* ---------- views ---------- */
+function viewLogin() {
+  return `
+  <div class="card dlg" style="max-width:360px;margin:10vh auto">
+    <h2>Вход в CRM</h2>
+    <label>Почта<input id="l-email" type="email" autocomplete="username"></label>
+    <label>Пароль<input id="l-pass" type="password" autocomplete="current-password"></label>
+    ${loginError ? `<div style="color:var(--danger);font-size:14px">${loginError}</div>` : ''}
+    <button class="btn" data-act="login">Войти</button>
+    <div class="muted" style="font-size:13px">Доступ выдаёт администратор. Регистрации нет.</div>
+  </div>`;
+}
+
 function render() {
   document.querySelectorAll('.nav').forEach(b => b.setAttribute('aria-current', b.dataset.go === view ? 'page' : 'false'));
   const app = document.getElementById('app');
+  if (!session) { app.innerHTML = viewLogin(); return; }
   const map = {dashboard: viewDashboard, contacts: viewContacts, deals: viewDeals, tasks: viewTasks};
   app.innerHTML = map[view]();
 }
@@ -345,6 +405,8 @@ function onAction(act, el) {
     case 'edit-deal': return dealDialog(id);
     case 'new-task': return taskDialog();
     case 'edit-task': return taskDialog(id);
+    case 'login': return doLogin();
+    case 'logout': return logout();
     case 'close': return closeDlg();
     case 'save-contact': {
       const name = val('f-name');
@@ -418,6 +480,9 @@ document.addEventListener('input', e => {
     const q = document.getElementById('q');
     q.focus(); q.setSelectionRange(pos, pos);
   }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !session && (e.target.id === 'l-email' || e.target.id === 'l-pass')) doLogin();
 });
 dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
 
