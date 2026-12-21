@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>АвтоСервис: CRM</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0E1B2C">
@@ -197,6 +197,8 @@ aside .nav[aria-current="page"] svg{color:#4ADE80}
 @media (prefers-reduced-motion:reduce){
   .dd-list,.dd-btn svg{transition:none !important}
 }
+/* No auto-zoom on iPhone when a field is focused */
+input,select,textarea{font-size:16px !important}
 </style>
 <style id="crm-motion">
 /* Interface motion */
