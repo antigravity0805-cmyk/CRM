@@ -114,12 +114,77 @@ function seed() {
     tasks: [{id: uid(), title: 'Напомнить о замене масла', due: todayISO(), done: false, contactId: c.id}]
   };
 }
+const SB_URL = 'https://urcbiitplghztgebkubx.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVyY2JpaXRwbGdoenRnZWJrdWJ4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4MTgyNDYsImV4cCI6MjExMzM5NDI0Nn0.yQ83li7KT7mUMZw3k0Z0rU6kQWbysLJOo8-qkSBZor8';
+const ORDER = ['contacts', 'deals', 'tasks'];
+const MAP = {
+  contacts: {
+    to: c => ({id: c.id, name: c.name, company: c.company, phone: c.phone, email: c.email, note: c.note}),
+    from: r => ({id: r.id, name: r.name, company: r.company || '', phone: r.phone || '', email: r.email || '', note: r.note || ''})
+  },
+  deals: {
+    to: d => ({id: d.id, title: d.title, contact_id: d.contactId || null, amount: d.amount || 0, stage: d.stage}),
+    from: r => ({id: r.id, title: r.title, contactId: r.contact_id || '', amount: Number(r.amount) || 0, stage: r.stage})
+  },
+  tasks: {
+    to: t => ({id: t.id, title: t.title, due: t.due || null, done: !!t.done, contact_id: t.contactId || null}),
+    from: r => ({id: r.id, title: r.title, due: r.due || '', done: !!r.done, contactId: r.contact_id || ''})
+  }
+};
+
 function load() {
   try { const raw = localStorage.getItem(KEY); if (raw) return JSON.parse(raw); } catch (e) {}
-  return seed();
+  return {contacts: [], deals: [], tasks: []};
 }
 let db = load();
-function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
+let synced = {contacts: {}, deals: {}, tasks: {}};
+
+function snapshot() {
+  const s = {};
+  ORDER.forEach(t => { s[t] = {}; db[t].forEach(r => { s[t][r.id] = JSON.stringify(MAP[t].to(r)); }); });
+  return s;
+}
+
+async function sb(method, path, body, prefer) {
+  const headers = {apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json'};
+  if (prefer) headers.Prefer = prefer;
+  const res = await fetch(SB_URL + '/rest/v1/' + path, {method, headers, body: body ? JSON.stringify(body) : undefined});
+  if (!res.ok) throw new Error(await res.text());
+  return method === 'GET' ? res.json() : null;
+}
+
+async function loadRemote() {
+  try {
+    const [c, d, t] = await Promise.all(ORDER.map(x => sb('GET', x + '?select=*')));
+    const remoteEmpty = !c.length && !d.length && !t.length;
+    if (remoteEmpty) {
+      if (!db.contacts.length) db = seed();
+    } else {
+      db = {contacts: c.map(MAP.contacts.from), deals: d.map(MAP.deals.from), tasks: t.map(MAP.tasks.from)};
+      synced = snapshot();
+      render();
+    }
+    await saveRemote();
+  } catch (e) { console.error('Supabase load failed', e); }
+}
+
+async function saveRemote() {
+  const cur = snapshot();
+  for (const t of ORDER) {
+    const upserts = db[t].filter(r => cur[t][r.id] !== synced[t][r.id]).map(MAP[t].to);
+    const deletes = Object.keys(synced[t]).filter(id => !(id in cur[t]));
+    try {
+      if (upserts.length) await sb('POST', t + '?on_conflict=id', upserts, 'resolution=merge-duplicates,return=minimal');
+      if (deletes.length) await sb('DELETE', t + '?id=in.(' + deletes.join(',') + ')', null, 'return=minimal');
+      synced[t] = cur[t];
+    } catch (e) { console.error('Supabase save failed', t, e); }
+  }
+}
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {}
+  saveRemote();
+}
 
 let view = 'dashboard', query = '';
 const contactName = id => (db.contacts.find(c => c.id === id) || {}).name || '—';
@@ -383,6 +448,7 @@ document.addEventListener('drop', e => {
 document.addEventListener('dragend', () => { dragId = null; render(); });
 
 render();
+loadRemote();
 </script>
 <script>
 if ('serviceWorker' in navigator) {
