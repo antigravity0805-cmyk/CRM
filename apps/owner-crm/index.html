@@ -629,6 +629,7 @@ function startRealtime() {
     .on('postgres_changes', {event: '*', schema: 'public', table: 'contacts'}, onChange)
     .on('postgres_changes', {event: '*', schema: 'public', table: 'deals'}, onChange)
     .on('postgres_changes', {event: '*', schema: 'public', table: 'tasks'}, onChange)
+    .on('postgres_changes', {event: '*', schema: 'public', table: 'bookings'}, () => loadDashboardBookings())
     .subscribe();
 }
 function stopRealtime() {
@@ -663,6 +664,7 @@ async function saveRemote() {
 // 1. Send offline changes. 2. If that worked, take the latest data from the server.
 async function loadRemote() {
   if (!session) return;
+  await loadDashboardBookings();
   try {
     if (!(await saveRemote())) return;
     const [c, d, t] = await Promise.all(ORDER.map(x => sb('GET', x + '?select=*')));
@@ -733,22 +735,80 @@ function render() {
 }
 
 
+
+// Online bookings are separate from manually created deals.
+const BOOKING_ZONE = 'Asia/Almaty';
+const BOOKING_BUSINESS = new URLSearchParams(location.search).get('b') || 'abo-vv';
+let dashboardBookings = [], bookingLoadState = 'loading', bookingRequest = 0;
+function bookingParts(value) {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return null;
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone:BOOKING_ZONE, year:'numeric', month:'2-digit', day:'2-digit',
+    hour:'2-digit', minute:'2-digit', hourCycle:'h23'
+  }).formatToParts(d);
+  return Object.fromEntries(parts.filter(p => p.type !== 'literal').map(p => [p.type,p.value]));
+}
+function bookingDay(value) {
+  const p = bookingParts(value);
+  return p ? p.year + '-' + p.month + '-' + p.day : '';
+}
+function bookingClock(value) {
+  const p = bookingParts(value);
+  return p ? p.hour + ':' + p.minute : '';
+}
+async function loadDashboardBookings(refreshView = true) {
+  if (!session) return;
+  const request = ++bookingRequest;
+  const today = bookingDay(new Date());
+  // Query a window covering the full local day, then filter by the service time zone.
+  const center = Date.parse(today + 'T12:00:00Z');
+  const from = new Date(center - 36 * 3600000).toISOString();
+  const to = new Date(center + 36 * 3600000).toISOString();
+  try {
+    const path = 'bookings?select=id,service_name,price,starts_at,client_name,car,status' +
+      '&business=eq.' + encodeURIComponent(BOOKING_BUSINESS) +
+      '&starts_at=gte.' + encodeURIComponent(from) + '&starts_at=lt.' + encodeURIComponent(to);
+    const rows = await sb('GET', path);
+    if (request !== bookingRequest) return;
+    dashboardBookings = rows.filter(r => bookingDay(r.starts_at) === today &&
+      !['cancelled','canceled','отменена','отменён','отменен'].includes(String(r.status || '').toLowerCase()));
+    bookingLoadState = 'ready';
+  } catch (e) {
+    if (request !== bookingRequest) return;
+    bookingLoadState = 'error';
+  }
+  if (refreshView && session && view === 'dashboard') render();
+}
+setInterval(() => {
+  if (session && document.visibilityState === 'visible') loadDashboardBookings();
+}, 60000);
+document.addEventListener('visibilitychange', () => {
+  if (session && document.visibilityState === 'visible') loadDashboardBookings();
+});
+
 function viewDashboard() {
-  const today = orderLocal(new Date()).slice(0,10);
+  const today = bookingDay(new Date());
   const open = db.deals.filter(d => d.stage !== 'done');
   const issued = db.deals.filter(d => d.stage === 'done');
-  const visits = db.deals.filter(d => d.scheduledAt && orderLocal(d.scheduledAt).slice(0,10) === today)
-    .sort((a,b) => new Date(a.scheduledAt) - new Date(b.scheduledAt));
+  const visits = [
+    ...dashboardBookings.map(b => ({title:b.service_name, scheduledAt:b.starts_at,
+      clientName:b.client_name, vehicle:b.car, online:true})),
+    ...db.deals.filter(d => d.scheduledAt && bookingDay(d.scheduledAt) === today)
+      .map(d => ({...d, clientName:contactName(d.contactId), online:false}))
+  ].sort((a,b) => new Date(a.scheduledAt) - new Date(b.scheduledAt));
   const tasks = db.tasks.filter(t => !t.done).sort((a,b) => (a.due || 'z').localeCompare(b.due || 'z'));
   const due = tasks.filter(t => t.due && t.due <= today).length;
   const counts = STAGES.map(([key,label]) => ({key,label,n:db.deals.filter(d => d.stage === key).length}));
   const max = Math.max(...counts.map(x => x.n), 1);
   const agenda = visits.slice(0,5).map(d => {
     const car = d.vehicle || db.contacts.find(c => c.id === d.contactId)?.company || '';
-    return '<div class="task"><span class="num">' + esc(orderLocal(d.scheduledAt).slice(11)) +
-      '</span><div class="grow"><b>' + esc(d.title) + '</b><div class="muted">' +
-      esc(contactName(d.contactId)) + (car ? ' · ' + esc(car) : '') +
-      '</div></div><button class="btn ghost" data-act="edit-deal" data-id="' + esc(d.id) + '">Открыть</button></div>';
+    const action = d.online ? '<span class="tag">Онлайн</span>' :
+      '<button class="btn ghost" data-act="edit-deal" data-id="' + esc(d.id) + '">Открыть</button>';
+    return '<div class="task"><span class="num">' + esc(bookingClock(d.scheduledAt)) +
+      '</span><div style="flex:1;min-width:0"><b>' + esc(d.title) + '</b><div class="muted">' +
+      esc(d.clientName) + (car ? ' · ' + esc(car) : '') +
+      '</div></div>' + action + '</div>';
   }).join('');
   return '<header class="top"><h1>Главная</h1><button class="btn" data-act="new-deal">Новая сделка</button></header>' +
     '<div class="hero"><div class="card hero-main"><small>В работе сейчас</small><b>' +
@@ -761,7 +821,9 @@ function viewDashboard() {
       '<div class="fbar" style="--c:' + STAGE_COLOR[x.key] + ';width:' + Math.round(x.n/max*100) +
       '%"></div></div><b>' + x.n + '</b></div>').join('') + '</div>' +
     '<div class="group">Записи на сегодня · ' + visits.length + '</div><div class="card">' +
-    (agenda || '<div class="empty">На сегодня записей нет.</div>') + '</div>' +
+    (agenda || (bookingLoadState === 'loading' ? '<div class="empty">Загружаем записи…</div>' :
+      bookingLoadState === 'error' ? '<div class="empty">Не удалось загрузить онлайн-записи.</div>' :
+      '<div class="empty">На сегодня записей нет.</div>')) + '</div>' +
     '<div class="group">Задачи' + (due ? ' · на сегодня и просрочено: ' + due : '') +
     '</div><div class="card">' + (tasks.length ? tasks.slice(0,5).map(taskRow).join('') :
       '<div class="empty">Активных задач нет.</div>') + '</div>';
