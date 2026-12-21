@@ -340,8 +340,8 @@ const MAP = {
     from: r => ({id: r.id, name: r.name, company: r.company || '', phone: r.phone || '', email: r.email || '', note: r.note || ''})
   },
   deals: {
-    to: d => ({id: d.id, title: d.title, contact_id: d.contactId || null, amount: d.amount || 0, stage: d.stage}),
-    from: r => ({id: r.id, title: r.title, contactId: r.contact_id || '', amount: Number(r.amount) || 0, stage: r.stage})
+    to: d => ({id: d.id, title: d.title, contact_id: d.contactId || null, amount: d.amount || 0, stage: d.stage, vehicle: d.vehicle || '', scheduled_at: d.scheduledAt || null}),
+    from: r => ({id: r.id, title: r.title, contactId: r.contact_id || '', amount: Number(r.amount) || 0, stage: r.stage, vehicle: r.vehicle || '', scheduledAt: r.scheduled_at || ''})
   },
   tasks: {
     to: t => ({id: t.id, title: t.title, due: t.due || null, done: !!t.done, contact_id: t.contactId || null}),
@@ -585,7 +585,30 @@ function viewContacts() {
   <div class="card wrap">${list.length ? `<table><thead><tr><th>Клиент и автомобиль</th><th>Телефон</th><th>Последний заказ</th><th>Заказов</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">Ничего не найдено. Измените запрос или добавьте контакт.</div>'}</div>`;
 }
 
+let selectedOrderStage = 'all';
 function viewDeals() {
+  if (!matchMedia('(max-width:760px)').matches) return viewDealsDesktop();
+  const tabs = [['all','Все'], ...STAGES].map(([key,label]) => {
+    const n = db.deals.filter(d => key === 'all' || d.stage === key).length;
+    return '<button class="btn ' + (selectedOrderStage === key ? '' : 'ghost') +
+      '" data-order-stage="' + key + '" aria-pressed="' + (selectedOrderStage === key) +
+      '">' + label + ' · ' + n + '</button>';
+  }).join('');
+  const items = db.deals.filter(d => selectedOrderStage === 'all' || d.stage === selectedOrderStage);
+  const cards = items.map(d => {
+    const label = STAGES.find(([k]) => k === d.stage)?.[1] || '';
+    const car = d.vehicle || db.contacts.find(c => c.id === d.contactId)?.company || '';
+    return '<div class="card deal" style="margin-bottom:10px;cursor:pointer" data-act="edit-deal" data-id="' +
+      esc(d.id) + '"><span class="tag">' + esc(label) + '</span><b>' + esc(d.title) +
+      '</b><div class="muted">' + esc(contactName(d.contactId)) + '</div><div class="muted">' +
+      esc(car || 'Автомобиль не указан') + '</div><div class="muted">' + esc(orderTime(d.scheduledAt)) +
+      '</div><div class="amt">' + money(d.amount) + '</div></div>';
+  }).join('');
+  return '<header class="top"><h1>Заказы</h1><button class="btn" data-act="new-deal">Новая сделка</button></header>' +
+    '<div class="row" style="justify-content:flex-start;margin-bottom:16px">' + tabs + '</div>' +
+    (cards || '<div class="card empty">Пока пусто</div>');
+}
+function viewDealsDesktop() {
   const cols = STAGES.map(([key, label]) => {
     const items = db.deals.filter(d => d.stage === key);
     const sum = items.reduce((s, d) => s + d.amount, 0);
@@ -689,6 +712,8 @@ function dealDialog(id) {
     <h2>${id ? 'Сделка' : 'Новая сделка'}</h2>
     <label>Название<input id="f-title" value="${esc(d.title)}" placeholder="Например, Замена масла"></label>
     <label>Клиент${dd('f-contact', db.contacts.map(c => [c.id, c.name]), d.contactId)}</label>
+    <label>Автомобиль<input id="f-vehicle" value="${esc(d.vehicle || db.contacts.find(c => c.id === d.contactId)?.company || '')}" placeholder="Марка, модель, год, двигатель"></label>
+    <label>Дата и время<input id="f-scheduled" type="datetime-local" value="${esc(orderLocal(d.scheduledAt))}"></label>
     <label>Сумма, ₸<input id="f-amount" type="number" min="0" value="${d.amount}"></label>
     <label>Этап${dd('f-stage', STAGES, d.stage)}</label>
     <div class="row">
@@ -748,7 +773,7 @@ function onAction(act, el) {
     case 'save-deal': {
       const title = val('f-title');
       if (!title) return;
-      const data = {title, contactId: val('f-contact'), amount: Number(val('f-amount')) || 0, stage: val('f-stage')};
+      const data = {title, contactId: val('f-contact'), amount: Number(val('f-amount')) || 0, stage: val('f-stage'), vehicle: val('f-vehicle'), scheduledAt: val('f-scheduled') ? new Date(val('f-scheduled')).toISOString() : ''};
       if (id) Object.assign(db.deals.find(d => d.id === id), data);
       else db.deals.push({id: uid(), ...data});
       break;
@@ -783,6 +808,22 @@ function onAction(act, el) {
   render();
 }
 
+function orderLocal(value) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  const p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth()+1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function orderTime(value) {
+  const local = orderLocal(value);
+  return local ? local.slice(0,10).split('-').reverse().join('.') + ' ' + local.slice(11) : 'Время не указано';
+}
+document.addEventListener('click', e => {
+  const tab = e.target.closest('[data-order-stage]');
+  if (tab) { selectedOrderStage = tab.dataset.orderStage; render(); }
+});
+matchMedia('(max-width:760px)').addEventListener('change', () => { if (view === 'deals') render(); });
 /* ---------- wiring ---------- */
 document.addEventListener('click', e => {
   const go = e.target.closest('[data-go]');
