@@ -533,37 +533,39 @@ function render() {
   app.innerHTML = map[view]();
 }
 
+
 function viewDashboard() {
-  const open = db.deals.filter(d => d.stage !== 'paid' && d.stage !== 'lost');
-  const paid = db.deals.filter(d => d.stage === 'paid').reduce((s, d) => s + d.amount, 0);
-  const today = todayISO();
-  const dueToday = db.tasks.filter(t => !t.done && t.due && t.due <= today);
-  const upcoming = db.tasks.filter(t => !t.done).sort((a, b) => (a.due || 'z').localeCompare(b.due || 'z')).slice(0, 5);
-  return `
-  <header class="top"><h1>Главная</h1><button class="btn" data-act="new-deal">Новая сделка</button></header>
-  <div class="hero">
-    <div class="card hero-main">
-      <small>В работе сейчас</small>
-      <b>${money(open.reduce((s,d)=>s+d.amount,0))}</b>
-      <span class="muted">${open.length} открытых заказов</span>
-    </div>
-    <div class="card hero-side">
-      <small>Получено за ремонты</small>
-      <b>${money(paid)}</b>
-      <span class="muted">${db.contacts.length} клиентов в базе</span>
-    </div>
-  </div>
-  <div class="card funnel">
-    ${STAGES.map(([k, l]) => {
-      const n = db.deals.filter(d => d.stage === k).length;
-      const max = Math.max(...STAGES.map(([s]) => db.deals.filter(d => d.stage === s).length), 1);
-      return `<div class="frow"><span>${l}</span><div class="ftrack"><div class="fbar" style="--c:${STAGE_COLOR[k]};width:${Math.round(n / max * 100)}%"></div></div><b>${n}</b></div>`;
-    }).join('')}
-  </div>
-  <div class="group">Задачи${dueToday.length ? ` · просрочено или на сегодня: ${dueToday.length}` : ''}</div>
-  <div class="card">
-    ${upcoming.length ? upcoming.map(taskRow).join('') : '<div class="empty">Задач нет. Добавьте первую в разделе «Задачи».</div>'}
-  </div>`;
+  const today = orderLocal(new Date()).slice(0,10);
+  const open = db.deals.filter(d => d.stage !== 'done');
+  const issued = db.deals.filter(d => d.stage === 'done');
+  const visits = db.deals.filter(d => d.scheduledAt && orderLocal(d.scheduledAt).slice(0,10) === today)
+    .sort((a,b) => new Date(a.scheduledAt) - new Date(b.scheduledAt));
+  const tasks = db.tasks.filter(t => !t.done).sort((a,b) => (a.due || 'z').localeCompare(b.due || 'z'));
+  const due = tasks.filter(t => t.due && t.due <= today).length;
+  const counts = STAGES.map(([key,label]) => ({key,label,n:db.deals.filter(d => d.stage === key).length}));
+  const max = Math.max(...counts.map(x => x.n), 1);
+  const agenda = visits.slice(0,5).map(d => {
+    const car = d.vehicle || db.contacts.find(c => c.id === d.contactId)?.company || '';
+    return '<div class="task"><span class="num">' + esc(orderLocal(d.scheduledAt).slice(11)) +
+      '</span><div class="grow"><b>' + esc(d.title) + '</b><div class="muted">' +
+      esc(contactName(d.contactId)) + (car ? ' · ' + esc(car) : '') +
+      '</div></div><button class="btn ghost" data-act="edit-deal" data-id="' + esc(d.id) + '">Открыть</button></div>';
+  }).join('');
+  return '<header class="top"><h1>Главная</h1><button class="btn" data-act="new-deal">Новая сделка</button></header>' +
+    '<div class="hero"><div class="card hero-main"><small>В работе сейчас</small><b>' +
+    money(open.reduce((s,d) => s + Number(d.amount || 0),0)) + '</b><span class="muted">' +
+    open.length + ' открытых заказов</span></div><div class="card hero-side"><small>Выдано заказов</small><b>' +
+    money(issued.reduce((s,d) => s + Number(d.amount || 0),0)) + '</b><span class="muted">' +
+    issued.length + ' заказов · ' + db.contacts.length + ' клиентов</span></div></div>' +
+    '<div class="group">Этапы заказов</div><div class="card funnel">' +
+    counts.map(x => '<div class="frow"><span>' + esc(x.label) + '</span><div class="ftrack">' +
+      '<div class="fbar" style="--c:' + STAGE_COLOR[x.key] + ';width:' + Math.round(x.n/max*100) +
+      '%"></div></div><b>' + x.n + '</b></div>').join('') + '</div>' +
+    '<div class="group">Записи на сегодня · ' + visits.length + '</div><div class="card">' +
+    (agenda || '<div class="empty">На сегодня записей нет.</div>') + '</div>' +
+    '<div class="group">Задачи' + (due ? ' · на сегодня и просрочено: ' + due : '') +
+    '</div><div class="card">' + (tasks.length ? tasks.slice(0,5).map(taskRow).join('') :
+      '<div class="empty">Активных задач нет.</div>') + '</div>';
 }
 
 function viewContacts() {
@@ -588,12 +590,10 @@ function viewContacts() {
 let selectedOrderStage = 'all';
 function viewDeals() {
   if (!matchMedia('(max-width:760px)').matches) return viewDealsDesktop();
-  const tabs = [['all','Все'], ...STAGES].map(([key,label]) => {
-    const n = db.deals.filter(d => key === 'all' || d.stage === key).length;
-    return '<button class="btn ' + (selectedOrderStage === key ? '' : 'ghost') +
-      '" data-order-stage="' + key + '" aria-pressed="' + (selectedOrderStage === key) +
-      '">' + label + ' · ' + n + '</button>';
-  }).join('');
+  const tabs = [['all','Все'], ...STAGES].map(([key,label]) =>
+    '<option value="' + key + '"' + (selectedOrderStage === key ? ' selected' : '') + '>' +
+    esc(label) + ' · ' + db.deals.filter(d => key === 'all' || d.stage === key).length + '</option>'
+  ).join('');
   const items = db.deals.filter(d => selectedOrderStage === 'all' || d.stage === selectedOrderStage);
   const cards = items.map(d => {
     const label = STAGES.find(([k]) => k === d.stage)?.[1] || '';
@@ -605,7 +605,7 @@ function viewDeals() {
       '</div><div class="amt">' + money(d.amount) + '</div></div>';
   }).join('');
   return '<header class="top"><h1>Заказы</h1><button class="btn" data-act="new-deal">Новая сделка</button></header>' +
-    '<div class="row" style="justify-content:flex-start;margin-bottom:16px">' + tabs + '</div>' +
+    '<div class="toolbar"><select class="search" aria-label="Этап заказов" data-order-filter>' + tabs + '</select></div>' +
     (cards || '<div class="card empty">Пока пусто</div>');
 }
 function viewDealsDesktop() {
@@ -819,9 +819,8 @@ function orderTime(value) {
   const local = orderLocal(value);
   return local ? local.slice(0,10).split('-').reverse().join('.') + ' ' + local.slice(11) : 'Время не указано';
 }
-document.addEventListener('click', e => {
-  const tab = e.target.closest('[data-order-stage]');
-  if (tab) { selectedOrderStage = tab.dataset.orderStage; render(); }
+document.addEventListener('change', e => {
+  if (e.target.matches('[data-order-filter]')) { selectedOrderStage = e.target.value; render(); }
 });
 matchMedia('(max-width:760px)').addEventListener('change', () => { if (view === 'deals') render(); });
 /* ---------- wiring ---------- */
