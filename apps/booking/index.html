@@ -54,7 +54,16 @@ h2{font-size:19px;margin:22px 0 10px;letter-spacing:-.01em}
 .done{text-align:center;padding:24px 8px}
 .done .mark{width:64px;height:64px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;margin:0 auto 14px;font-size:30px}
 .hidden{display:none !important}
-@media (prefers-reduced-motion:reduce){*{transition:none !important}}
+.card,.chip,.slot{transition:transform 160ms ease-out,background-color 180ms ease-out,border-color 180ms ease-out,box-shadow 180ms ease-out,color 180ms ease-out}
+.chip[aria-pressed="true"],.slot[aria-pressed="true"]{animation:pick-pop 220ms cubic-bezier(.2,.8,.2,1)}
+.chip:active:not(:disabled),.slot:active:not(:disabled){transform:scale(.96)}
+@keyframes pick-pop{0%{transform:scale(.96)}65%{transform:scale(1.035)}100%{transform:scale(1)}}
+@keyframes slots-in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+.slots.is-entering .slot{animation:slots-in 240ms ease-out both;animation-delay:calc(var(--slot-index,0) * 22ms)}
+.bar .back{flex:none;padding:11px 13px}
+.steps i{transition:background-color 220ms ease-out}
+@media(max-width:380px){.bar{gap:6px;padding:8px}.bar .btn{padding:11px 10px}.bar .sum{font-size:12px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none !important;animation:none !important;scroll-behavior:auto !important}}
 </style>
 </head>
 <body>
@@ -78,7 +87,7 @@ h2{font-size:19px;margin:22px 0 10px;letter-spacing:-.01em}
     <h2>Когда удобно?</h2>
     <div class="chips" id="days"></div>
     <div class="slots" id="slots" style="margin-top:6px"></div>
-    <p class="muted" id="slot-hint" style="margin-top:12px"></p>
+    <p class="muted" id="slot-hint" aria-live="polite" style="margin-top:12px"></p>
   </section>
 
   <!-- Step 3: contact -->
@@ -104,6 +113,7 @@ h2{font-size:19px;margin:22px 0 10px;letter-spacing:-.01em}
 </main>
 
 <div class="bar" id="bar">
+  <button class="btn ghost back hidden" id="back" type="button">Назад</button>
   <div class="sum" id="sum"></div>
   <button class="btn" id="next" disabled>Далее</button>
 </div>
@@ -241,12 +251,20 @@ function slotTimes(dateISO) {
   return out;
 }
 
-function renderSlots() {
+let slotsAnimationTimer;
+function renderSlots(animate = false) {
+  const slots = $('slots');
+  slots.classList.remove('is-entering');
+  clearTimeout(slotsAnimationTimer);
   if (!state.date) { $('slots').innerHTML = ''; $('slot-hint').textContent = 'Выберите день.'; return; }
   const list = slotTimes(state.date);
   const free = list.filter(s => !s.disabled).length;
-  $('slots').innerHTML = list.map(s => `
-    <button class="slot" data-time="${s.time}" aria-pressed="${state.time === s.time}" ${s.disabled ? 'disabled' : ''}>${s.time}</button>`).join('');
+  slots.innerHTML = list.map((s, i) => `
+    <button class="slot" style="--slot-index:${Math.min(i, 8)}" data-time="${s.time}" aria-pressed="${state.time === s.time}" ${s.disabled ? 'disabled' : ''}>${s.time}</button>`).join('');
+  if (animate) {
+    slots.classList.add('is-entering');
+    slotsAnimationTimer = setTimeout(() => slots.classList.remove('is-entering'), 500);
+  }
   $('slot-hint').textContent = free ? '' : 'На этот день свободного времени нет. Выберите другой.';
 }
 
@@ -266,17 +284,18 @@ function showStep(n) {
   $('s-done').classList.toggle('hidden', n !== 4);
   document.querySelectorAll('.steps i').forEach((el, i) => el.classList.toggle('on', i < Math.min(n, 3)));
   $('bar').classList.toggle('hidden', n === 4);
-  if (n === 2) { renderDays(); renderSlots(); }
+  $('back').classList.toggle('hidden', n <= 1 || n >= 4);
+  if (n === 2) { renderDays(); renderSlots(true); }
   renderSummary();
   updateNext();
-  window.scrollTo({top: 0, behavior: 'smooth'});
+  window.scrollTo({top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
 }
 
 /* ---------- Validation ---------- */
 function validContact() {
   const phoneDigits = state.phone.replace(/\D/g, '');
   if (!state.name.trim()) return 'Укажите имя';
-  if (phoneDigits.length < 10) return 'Укажите телефон полностью';
+  if (phoneDigits.length !== 11 || !phoneDigits.startsWith('7')) return 'Укажите телефон полностью';
   return '';
 }
 
@@ -346,27 +365,105 @@ async function submit() {
 document.addEventListener('click', e => {
   const svc = e.target.closest('[data-svc]');
   if (svc) {
-    state.service = SERVICES.find(s => s.id === svc.dataset.svc);
+    const selected = SERVICES.find(s => s.id === svc.dataset.svc);
+    if (state.service?.id !== selected.id) state.time = null;
+    state.service = selected;
     renderServices(); renderSummary(); updateNext();
     return;
   }
   const day = e.target.closest('[data-day]');
-  if (day) { state.date = day.dataset.day; state.time = null; renderDays(); renderSlots(); renderSummary(); updateNext(); return; }
+  if (day) {
+    if (state.date === day.dataset.day) return;
+    state.date = day.dataset.day; state.time = null;
+    $('days').querySelectorAll('[data-day]').forEach(b => b.setAttribute('aria-pressed', String(b === day)));
+    const strip = $('days'), stripRect = strip.getBoundingClientRect(), dayRect = day.getBoundingClientRect();
+    strip.scrollTo({left: strip.scrollLeft + dayRect.left - stripRect.left - (strip.clientWidth - dayRect.width) / 2,
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+    renderSlots(true); renderSummary(); updateNext(); return;
+  }
   const slot = e.target.closest('[data-time]');
-  if (slot) { state.time = slot.dataset.time; renderSlots(); renderSummary(); updateNext(); return; }
-  if (e.target.closest('#again')) { Object.assign(state, {service: null, date: null, time: null, name: '', phone: '', car: '', comment: ''}); renderServices(); showStep(1); }
+  if (slot) {
+    state.time = slot.dataset.time;
+    $('slots').querySelectorAll('[data-time]').forEach(b => b.setAttribute('aria-pressed', String(b === slot)));
+    renderSummary(); updateNext(); return;
+  }
+  if (e.target.closest('#again')) {
+    Object.assign(state, {service: null, date: null, time: null, name: '', phone: '', car: '', comment: ''});
+    ['name', 'phone', 'car', 'comment'].forEach(k => { $('f-' + k).value = ''; });
+    renderServices(); showStep(1);
+  }
 });
 
+$('back').addEventListener('click', () => { if (state.step > 1 && state.step < 4) showStep(state.step - 1); });
 $('next').addEventListener('click', () => {
   if (state.step === 1) return showStep(2);
   if (state.step === 2) return showStep(3);
   if (state.step === 3) return submit();
 });
 
-['name', 'phone', 'car', 'comment'].forEach(k => {
+['name', 'car', 'comment'].forEach(k => {
   const el = $('f-' + k);
   el.addEventListener('input', () => { state[k] = el.value; });
 });
+
+/* Keep the displayed and submitted phone in the same format. */
+const phoneInput = $('f-phone');
+function nationalDigits(raw) {
+  const digits = raw.replace(/\D/g, '');
+  if (/^\s*\+7/.test(raw) || (digits.length === 11 && /^[78]/.test(digits))) return digits.slice(1, 11);
+  return digits.slice(0, 10);
+}
+function formatPhone(digits, prefix = false) {
+  const groups = [digits.slice(0, 3), digits.slice(3, 6), digits.slice(6, 8), digits.slice(8, 10)].filter(Boolean);
+  return groups.length ? '+7 ' + groups.join(' ') : prefix ? '+7 ' : '';
+}
+function phoneCaret(formatted, count) {
+  if (!count) return Math.min(3, formatted.length);
+  let seen = 0;
+  for (let i = 3; i < formatted.length; i++) if (/\d/.test(formatted[i]) && ++seen === count) return i + 1;
+  return formatted.length;
+}
+function setPhone(digits, caretCount, prefix = true) {
+  const formatted = formatPhone(digits, prefix);
+  phoneInput.value = formatted;
+  state.phone = formatPhone(digits);
+  const caret = phoneCaret(formatted, caretCount);
+  phoneInput.setSelectionRange(caret, caret);
+}
+phoneInput.addEventListener('focus', () => {
+  if (!phoneInput.value) setPhone('', 0);
+});
+phoneInput.addEventListener('input', () => {
+  const raw = phoneInput.value;
+  const before = raw.slice(0, phoneInput.selectionStart ?? raw.length).replace(/\D/g, '').length;
+  const all = raw.replace(/\D/g, '');
+  const hasPrefix = /^\s*\+7/.test(raw) || (all.length === 11 && /^[78]/.test(all));
+  setPhone(nationalDigits(raw), Math.max(0, before - (hasPrefix ? 1 : 0)));
+});
+phoneInput.addEventListener('paste', e => {
+  const pasted = e.clipboardData?.getData('text') || '';
+  const digits = pasted.replace(/\D/g, '');
+  if (digits.length === 11 && /^[78]/.test(digits)) {
+    e.preventDefault();
+    setPhone(digits.slice(1), 10);
+  }
+});
+phoneInput.addEventListener('beforeinput', e => {
+  const start = phoneInput.selectionStart, end = phoneInput.selectionEnd;
+  if (start !== end || start == null || !['deleteContentBackward', 'deleteContentForward'].includes(e.inputType)) return;
+  const raw = phoneInput.value;
+  const backward = e.inputType === 'deleteContentBackward';
+  if (backward && start <= 3) { e.preventDefault(); return; }
+  const adjacent = raw[backward ? start - 1 : start];
+  if (adjacent !== ' ') return;
+  e.preventDefault();
+  const digits = nationalDigits(raw);
+  const count = Math.max(0, raw.slice(0, start).replace(/\D/g, '').length - 1);
+  const index = backward ? count - 1 : count;
+  if (index < 0 || index >= digits.length) return;
+  setPhone(digits.slice(0, index) + digits.slice(index + 1), index);
+});
+phoneInput.addEventListener('blur', () => { if (!state.phone) phoneInput.value = ''; });
 
 /* ---------- Start ---------- */
 async function init() {
