@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>АвтоСервис: CRM</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0E1B2C">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="АвтоСервис">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="claude:search" content="Простая CRM для малого бизнеса: контакты, воронка сделок с суммами, задачи с напоминаниями о сроках. Работает в браузере, данные сохраняются локально.">
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F3F5F8;--panel:#FFFFFF;--side:#0E1B2C;--ink:#0E1B2C;--muted:#667085;--line:#E4E8EE;--accent:#16A34A;--accent-soft:#E7F6EC;--warn:#B45309;--warn-soft:#FDF0DC;--danger:#B42318;--r:12px}
+
+*{box-sizing:border-box}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:15px/1.45 "Golos Text",system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;grid-template-columns:220px 1fr}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+aside{background:var(--side);padding:28px 16px;display:flex;flex-direction:column;gap:2px}
+.brand{font-weight:700;font-size:18px;color:#fff;padding:0 10px 28px;letter-spacing:-.01em}
+.brand span{color:#4ADE80}
+.nav{all:unset;box-sizing:border-box;display:block;width:100%;padding:9px 12px;border-left:2px solid transparent;color:#94A3B8;font-weight:500;cursor:pointer}
+.nav:hover{color:#fff}
+.nav[aria-current="page"]{color:#fff;border-left-color:#4ADE80}
+main{padding:28px clamp(16px,3vw,40px);min-width:0}
+header.top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:24px}
+h1{font-size:26px;margin:0;letter-spacing:-.02em;font-weight:700}
+.btn{background:var(--side);color:#fff;border:0;border-radius:8px;padding:9px 16px;font-weight:600}
+.btn:hover{filter:brightness(1.06)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.danger{background:transparent;color:var(--danger);border:1px solid var(--line)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:24px}
+.stat{padding:18px 20px;border-top:3px solid var(--accent)}
+.stat small{color:var(--muted);font-size:13px}
+.stat b{display:block;font-size:26px;font-variant-numeric:tabular-nums;margin-top:6px;letter-spacing:-.02em}
+.stat.warn b{color:var(--warn)}
+.toolbar{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+.search{flex:1;min-width:200px;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:9px 12px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:13px;color:var(--muted);font-weight:500}
+tr:last-child td{border-bottom:0}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--bg)}
+.muted{color:var(--muted)}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.wrap{overflow-x:auto;border-radius:var(--r)}
+.board{display:grid;grid-template-columns:repeat(6,minmax(190px,1fr));gap:12px;overflow-x:auto;padding-bottom:8px}
+.col{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--c,var(--line));border-radius:var(--r);padding:12px;min-height:240px;display:flex;flex-direction:column;gap:10px}
+.col.over{border-color:var(--accent);background:var(--accent-soft)}
+.col h3{margin:0;font-size:14px;font-weight:600;display:flex;justify-content:space-between}
+.col .sum{color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums}
+.deal{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;cursor:grab;box-shadow:0 1px 2px rgba(14,27,44,.06)}
+.deal:active{cursor:grabbing}
+.deal b{display:block;font-weight:600}
+.deal .amt{font-variant-numeric:tabular-nums;margin-top:6px;font-weight:600;color:var(--accent)}
+.task{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.task:last-child{border-bottom:0}
+.task input{width:18px;height:18px;accent-color:var(--accent)}
+.task.done span{text-decoration:line-through;color:var(--muted)}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--bg);color:var(--muted);border:1px solid var(--line)}
+.tag.late{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.group{font-size:13px;color:var(--muted);font-weight:600;margin:24px 0 8px}
+.empty{padding:32px;text-align:center;color:var(--muted)}
+dialog{border:0;border-radius:14px;padding:0;width:min(460px,calc(100vw - 32px));background:var(--panel);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(10,20,18,.45)}
+.dlg{padding:24px;display:grid;gap:14px}
+.dlg h2{margin:0;font-size:19px}
+.dlg label{display:grid;gap:6px;font-size:13px;color:var(--muted)}
+.dlg input,.dlg select,.dlg textarea{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:9px 11px;color:var(--ink);width:100%}
+.dlg textarea{min-height:70px;resize:vertical}
+.row{display:flex;gap:10px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
+.row .grow{flex:1}
+@media (max-width:760px){
+ body{grid-template-columns:1fr}
+ aside{flex-direction:row;overflow-x:auto;position:sticky;top:0;z-index:2;padding:10px;border-right:0;border-bottom:1px solid var(--line)}
+ .brand{padding:0 10px 0 4px;white-space:nowrap;align-self:center}
+ .nav{white-space:nowrap;width:auto}
+ .hide-m{display:none}
+}
+</style>
+</head>
+<body>
+<aside>
+  <div class="brand">Авто<span>Сервис</span></div>
+  <button class="nav" data-go="dashboard">Главная</button>
+  <button class="nav" data-go="contacts">Контакты</button>
+  <button class="nav" data-go="deals">Заказы</button>
+  <button class="nav" data-go="tasks">Задачи</button>
+</aside>
+<main id="app"></main>
+<dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
+
+<script>
+const KEY = 'crm-ru-v1';
+const STAGES = [['new','Заявка'],['diag','Диагностика'],['approve','Согласование'],['repair','В ремонте'],['ready','Готов'],['done','Выдан']];
+const STAGE_COLOR = {new:'#94A3B8',diag:'#2563EB',approve:'#D97706',repair:'#7C3AED',ready:'#0891B2',done:'#16A34A'};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Math.random().toString(36).slice(2, 10);
+const todayISO = () => new Date().toISOString().slice(0, 10);
+const money = n => new Intl.NumberFormat('ru-RU').format(Math.round(n || 0)) + ' ₸';
+const fmtDate = d => d ? new Date(d + 'T00:00:00').toLocaleDateString('ru-RU', {day:'numeric', month:'short'}) : 'Без срока';
+
+function seed() {
+  const c = {id: uid(), name: 'Марат Жанузаков', company: 'Hyundai Solaris, 2018', phone: '+7 701 000 00 00', email: '', note: 'ТО каждые 10 000 км'};
+  return {
+    contacts: [c],
+    deals: [{id: uid(), title: 'Замена колодок и ТО', contactId: c.id, amount: 58000, stage: 'repair'}],
+    tasks: [{id: uid(), title: 'Напомнить о замене масла', due: todayISO(), done: false, contactId: c.id}]
+  };
+}
+function load() {
+  try { const raw = localStorage.getItem(KEY); if (raw) return JSON.parse(raw); } catch (e) {}
+  return seed();
+}
+let db = load();
+function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
+
+let view = 'dashboard', query = '';
+const contactName = id => (db.contacts.find(c => c.id === id) || {}).name || '—';
+
+/* ---------- views ---------- */
+function render() {
+  document.querySelectorAll('.nav').forEach(b => b.setAttribute('aria-current', b.dataset.go === view ? 'page' : 'false'));
+  const app = document.getElementById('app');
+  const map = {dashboard: viewDashboard, contacts: viewContacts, deals: viewDeals, tasks: viewTasks};
+  app.innerHTML = map[view]();
+}
+
+function viewDashboard() {
+  const open = db.deals.filter(d => d.stage !== 'paid' && d.stage !== 'lost');
+  const paid = db.deals.filter(d => d.stage === 'paid').reduce((s, d) => s + d.amount, 0);
+  const today = todayISO();
+  const dueToday = db.tasks.filter(t => !t.done && t.due && t.due <= today);
+  const upcoming = db.tasks.filter(t => !t.done).sort((a, b) => (a.due || 'z').localeCompare(b.due || 'z')).slice(0, 5);
+  return `
+  <header class="top"><h1>Главная</h1><button class="btn" data-act="new-deal">Новая сделка</button></header>
+  <div class="stats">
+    <div class="card stat"><small>Контактов</small><b>${db.contacts.length}</b></div>
+    <div class="card stat"><small>Сумма открытых заказов</small><b>${money(open.reduce((s,d)=>s+d.amount,0))}</b></div>
+    <div class="card stat"><small>Получено за ремонты</small><b>${money(paid)}</b></div>
+    <div class="card stat ${dueToday.length ? 'warn' : ''}"><small>Задач на сегодня и просрочено</small><b>${dueToday.length}</b></div>
+  </div>
+  <div class="card">
+    ${upcoming.length ? upcoming.map(taskRow).join('') : '<div class="empty">Задач нет. Добавьте первую в разделе «Задачи».</div>'}
+  </div>`;
+}
+
+function viewContacts() {
+  const q = query.toLowerCase();
+  const list = db.contacts.filter(c => !q || [c.name, c.company, c.phone, c.email].some(v => (v || '').toLowerCase().includes(q)));
+  const rows = list.map(c => {
+    const n = db.deals.filter(d => d.contactId === c.id).length;
+    return `<tr data-act="edit-contact" data-id="${c.id}">
+      <td><b>${esc(c.name)}</b><div class="muted">${esc(c.note)}</div></td>
+      <td class="hide-m">${esc(c.company)}</td>
+      <td class="num">${esc(c.phone)}</td>
+      <td class="num">${n}</td></tr>`;
+  }).join('');
+  return `
+  <header class="top"><h1>Контакты</h1><button class="btn" data-act="new-contact">Новый контакт</button></header>
+  <div class="toolbar"><input class="search" id="q" placeholder="Поиск по имени, компании, телефону" value="${esc(query)}"></div>
+  <div class="card wrap">${list.length ? `<table><thead><tr><th>Имя</th><th class="hide-m">Автомобиль</th><th>Телефон</th><th>Сделок</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">Ничего не найдено. Измените запрос или добавьте контакт.</div>'}</div>`;
+}
+
+function viewDeals() {
+  const cols = STAGES.map(([key, label]) => {
+    const items = db.deals.filter(d => d.stage === key);
+    const sum = items.reduce((s, d) => s + d.amount, 0);
+    return `<div class="col" style="--c:${STAGE_COLOR[key]}" data-drop="${key}">
+      <h3>${label} <span class="sum">${money(sum)}</span></h3>
+      ${items.map(d => `<div class="deal" draggable="true" data-deal="${d.id}" data-act="edit-deal" data-id="${d.id}">
+        <b>${esc(d.title)}</b><div class="muted">${esc(contactName(d.contactId))}</div><div class="amt">${money(d.amount)}</div></div>`).join('') || '<div class="muted">Пусто</div>'}
+    </div>`;
+  }).join('');
+  return `
+  <header class="top"><h1>Заказы</h1><button class="btn" data-act="new-deal">Новая сделка</button></header>
+  <p class="muted" style="margin:-8px 0 16px">Перетащите карточку в другую колонку, чтобы изменить этап.</p>
+  <div class="board">${cols}</div>`;
+}
+
+function taskRow(t) {
+  const late = !t.done && t.due && t.due < todayISO();
+  return `<div class="task ${t.done ? 'done' : ''}">
+    <input type="checkbox" data-act="toggle-task" data-id="${t.id}" ${t.done ? 'checked' : ''} aria-label="Выполнено">
+    <div style="flex:1;min-width:0"><span>${esc(t.title)}</span>
+      <div class="muted" style="font-size:13px">${esc(contactName(t.contactId))}</div></div>
+    <span class="tag ${late ? 'late' : ''}">${late ? 'Просрочено · ' : ''}${fmtDate(t.due)}</span>
+    <button class="btn ghost" data-act="edit-task" data-id="${t.id}" style="padding:5px 10px">Изменить</button>
+  </div>`;
+}
+
+function viewTasks() {
+  const today = todayISO();
+  const open = db.tasks.filter(t => !t.done).sort((a, b) => (a.due || 'z').localeCompare(b.due || 'z'));
+  const done = db.tasks.filter(t => t.done);
+  const late = open.filter(t => t.due && t.due < today);
+  const now = open.filter(t => t.due === today);
+  const later = open.filter(t => !t.due || t.due > today);
+  const section = (title, arr) => arr.length ? `<div class="group">${title}</div><div class="card">${arr.map(taskRow).join('')}</div>` : '';
+  return `
+  <header class="top"><h1>Задачи</h1><button class="btn" data-act="new-task">Новая задача</button></header>
+  ${section('Просрочено', late)}${section('Сегодня', now)}${section('Позже', later)}${section('Выполнено', done)}
+  ${db.tasks.length ? '' : '<div class="card empty">Задач пока нет.</div>'}`;
+}
+
+/* ---------- dialogs ---------- */
+const dlg = document.getElementById('dlg');
+const dlgBody = document.getElementById('dlgBody');
+function openDialog(html, bind) {
+  dlgBody.innerHTML = html;
+  dlg.showModal();
+  if (bind) bind(dlgBody);
+}
+const contactOptions = sel => db.contacts.map(c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+const closeDlg = () => dlg.close();
+
+function contactDialog(id) {
+  const c = db.contacts.find(x => x.id === id) || {name:'', company:'', phone:'', email:'', note:''};
+  openDialog(`
+    <h2>${id ? 'Контакт' : 'Новый контакт'}</h2>
+    <label>Имя<input id="f-name" value="${esc(c.name)}" placeholder="Например, Марат Жанузаков"></label>
+    <label>Автомобиль<input id="f-company" value="${esc(c.company)}" placeholder="Марка, модель, год, госномер"></label>
+    <label>Телефон<input id="f-phone" value="${esc(c.phone)}" inputmode="tel"></label>
+    <label>Почта<input id="f-email" value="${esc(c.email)}" type="email"></label>
+    <label>Заметка<textarea id="f-note">${esc(c.note)}</textarea></label>
+    <div class="row">
+      ${id ? '<button class="btn danger" data-act="del-contact">Удалить</button>' : ''}
+      <span class="grow"></span>
+      <button class="btn ghost" data-act="close">Отмена</button>
+      <button class="btn" data-act="save-contact" data-id="${id || ''}">Сохранить</button>
+    </div>`);
+}
+
+function dealDialog(id) {
+  const d = db.deals.find(x => x.id === id) || {title:'', contactId: db.contacts[0]?.id, amount: '', stage: 'new'};
+  openDialog(`
+    <h2>${id ? 'Сделка' : 'Новая сделка'}</h2>
+    <label>Название<input id="f-title" value="${esc(d.title)}" placeholder="Например, Замена масла"></label>
+    <label>Клиент<select id="f-contact">${contactOptions(d.contactId)}</select></label>
+    <label>Сумма, ₸<input id="f-amount" type="number" min="0" value="${d.amount}"></label>
+    <label>Этап<select id="f-stage">${STAGES.map(([k,l]) => `<option value="${k}" ${k === d.stage ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <div class="row">
+      ${id ? '<button class="btn danger" data-act="del-deal">Удалить</button>' : ''}
+      <span class="grow"></span>
+      <button class="btn ghost" data-act="close">Отмена</button>
+      <button class="btn" data-act="save-deal" data-id="${id || ''}">Сохранить</button>
+    </div>`);
+}
+
+function taskDialog(id) {
+  const t = db.tasks.find(x => x.id === id) || {title:'', due: todayISO(), contactId: db.contacts[0]?.id};
+  openDialog(`
+    <h2>${id ? 'Задача' : 'Новая задача'}</h2>
+    <label>Что нужно сделать<input id="f-title" value="${esc(t.title)}" placeholder="Например, перезвонить клиенту"></label>
+    <label>Срок<input id="f-due" type="date" value="${t.due || ''}"></label>
+    <label>Клиент<select id="f-contact"><option value="">Без клиента</option>${contactOptions(t.contactId)}</select></label>
+    <div class="row">
+      ${id ? '<button class="btn danger" data-act="del-task">Удалить</button>' : ''}
+      <span class="grow"></span>
+      <button class="btn ghost" data-act="close">Отмена</button>
+      <button class="btn" data-act="save-task" data-id="${id || ''}">Сохранить</button>
+    </div>`);
+}
+
+/* ---------- actions ---------- */
+const val = id => document.getElementById(id).value.trim();
+
+function onAction(act, el) {
+  const id = el.dataset.id;
+  switch (act) {
+    case 'new-contact': return contactDialog();
+    case 'edit-contact': return contactDialog(id);
+    case 'new-deal': return dealDialog();
+    case 'edit-deal': return dealDialog(id);
+    case 'new-task': return taskDialog();
+    case 'edit-task': return taskDialog(id);
+    case 'close': return closeDlg();
+    case 'save-contact': {
+      const name = val('f-name');
+      if (!name) return;
+      const data = {name, company: val('f-company'), phone: val('f-phone'), email: val('f-email'), note: val('f-note')};
+      if (id) Object.assign(db.contacts.find(c => c.id === id), data);
+      else db.contacts.push({id: uid(), ...data});
+      break;
+    }
+    case 'del-contact': {
+      if (el.dataset.sure !== '1') { el.dataset.sure = '1'; el.textContent = 'Точно удалить?'; return; }
+      const cid = dlgBody.querySelector('[data-act="save-contact"]').dataset.id;
+      db.contacts = db.contacts.filter(c => c.id !== cid);
+      db.deals = db.deals.filter(d => d.contactId !== cid);
+      db.tasks = db.tasks.filter(t => t.contactId !== cid);
+      break;
+    }
+    case 'save-deal': {
+      const title = val('f-title');
+      if (!title) return;
+      const data = {title, contactId: val('f-contact'), amount: Number(val('f-amount')) || 0, stage: val('f-stage')};
+      if (id) Object.assign(db.deals.find(d => d.id === id), data);
+      else db.deals.push({id: uid(), ...data});
+      break;
+    }
+    case 'del-deal': {
+      if (el.dataset.sure !== '1') { el.dataset.sure = '1'; el.textContent = 'Точно удалить?'; return; }
+      db.deals = db.deals.filter(d => d.id !== dlgBody.querySelector('[data-act="save-deal"]').dataset.id);
+      break;
+    }
+    case 'save-task': {
+      const title = val('f-title');
+      if (!title) return;
+      const data = {title, due: val('f-due') || '', contactId: val('f-contact')};
+      if (id) Object.assign(db.tasks.find(t => t.id === id), data);
+      else db.tasks.push({id: uid(), done: false, ...data});
+      break;
+    }
+    case 'del-task': {
+      if (el.dataset.sure !== '1') { el.dataset.sure = '1'; el.textContent = 'Точно удалить?'; return; }
+      db.tasks = db.tasks.filter(t => t.id !== dlgBody.querySelector('[data-act="save-task"]').dataset.id);
+      break;
+    }
+    case 'toggle-task': {
+      const t = db.tasks.find(x => x.id === id);
+      if (t) t.done = el.checked;
+      break;
+    }
+    default: return;
+  }
+  if (dlg.open) closeDlg();
+  save();
+  render();
+}
+
+/* ---------- wiring ---------- */
+document.addEventListener('click', e => {
+  const go = e.target.closest('[data-go]');
+  if (go) { view = go.dataset.go; query = ''; return render(); }
+  const el = e.target.closest('[data-act]');
+  if (el && !(el.tagName === 'INPUT' && el.type === 'checkbox')) onAction(el.dataset.act, el);
+});
+document.addEventListener('change', e => {
+  if (e.target.matches('[data-act="toggle-task"]')) onAction('toggle-task', e.target);
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'q') {
+    query = e.target.value;
+    const pos = e.target.selectionStart;
+    render();
+    const q = document.getElementById('q');
+    q.focus(); q.setSelectionRange(pos, pos);
+  }
+});
+dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
+
+// Drag and drop between kanban columns
+let dragId = null;
+document.addEventListener('dragstart', e => {
+  const card = e.target.closest('[data-deal]');
+  if (card) { dragId = card.dataset.deal; e.dataTransfer.effectAllowed = 'move'; }
+});
+document.addEventListener('dragover', e => {
+  const col = e.target.closest('[data-drop]');
+  if (col && dragId) { e.preventDefault(); document.querySelectorAll('.col').forEach(c => c.classList.toggle('over', c === col)); }
+});
+document.addEventListener('dragleave', e => {
+  const col = e.target.closest('[data-drop]');
+  if (col && !col.contains(e.relatedTarget)) col.classList.remove('over');
+});
+document.addEventListener('drop', e => {
+  const col = e.target.closest('[data-drop]');
+  if (col && dragId) {
+    e.preventDefault();
+    const d = db.deals.find(x => x.id === dragId);
+    if (d && d.stage !== col.dataset.drop) { d.stage = col.dataset.drop; save(); }
+  }
+  dragId = null;
+  render();
+});
+document.addEventListener('dragend', () => { dragId = null; render(); });
+
+render();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+</script>
+</body>
+</html>
