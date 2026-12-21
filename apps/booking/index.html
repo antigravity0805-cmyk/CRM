@@ -106,6 +106,35 @@ h2{font-size:19px;margin:22px 0 10px;letter-spacing:-.01em}
 @keyframes calendar-pick{from{transform:scale(.7)}65%{transform:scale(1.12)}to{transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.calendar-days.calendar-enter .calendar-day,.calendar-day[aria-pressed="true"] span{animation:none}}
 
+
+.service-intro{margin:0 0 16px}
+#services{display:grid;gap:10px}
+.service-choice{position:relative;display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:10px;
+  align-items:start;text-align:left;width:100%;padding:15px 13px;border:1px solid var(--line);
+  background:var(--panel);border-radius:var(--r);transition:background .22s,border-color .22s,box-shadow .22s,transform .18s}
+.service-choice:active{transform:scale(.985)}
+.service-choice[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px #16a34a17;background:#f8fdf9}
+.service-icon{width:42px;height:42px;border-radius:12px;background:var(--bg);color:var(--ink);
+  display:grid;place-items:center;transition:background .22s,color .22s}
+.service-icon svg,.service-check svg{stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.service-icon svg{width:23px;height:23px}
+.service-choice[aria-pressed="true"] .service-icon{background:var(--accent-soft);color:var(--accent);animation:service-pop .3s ease}
+.service-choice b{display:block;font-size:15px;line-height:1.35}
+.service-choice .service-desc,.service-choice .service-duration{display:block;color:var(--muted);margin-top:4px;font-size:13px}
+.service-choice .service-duration{font-size:12px}
+.service-choice .price{font-size:14px;font-weight:700;white-space:nowrap}
+.service-check{position:absolute;right:12px;bottom:10px;width:19px;height:19px;border-radius:50%;
+  background:var(--accent);color:#fff;display:grid;place-items:center;opacity:0;transform:scale(.5);
+  transition:opacity .2s,transform .3s cubic-bezier(.2,.8,.2,1.3)}
+.service-check svg{width:13px;height:13px;stroke-width:2.4}
+.service-choice[aria-pressed="true"] .service-check{opacity:1;transform:scale(1)}
+@keyframes service-pop{0%{transform:scale(.88)}65%{transform:scale(1.06)}100%{transform:scale(1)}}
+#s-time:not(.hidden){animation:slots-in .32s ease-out both}
+@media(max-width:380px){.service-choice{grid-template-columns:34px minmax(0,1fr) auto;gap:8px;padding:12px 10px}
+  .service-icon{width:34px;height:34px}.service-icon svg{width:20px;height:20px}}
+@media(prefers-reduced-motion:reduce){.service-choice,.service-icon,.service-check{transition:none!important;animation:none!important}
+  #s-time:not(.hidden){animation:none!important}}
+
 </style>
 </head>
 <body>
@@ -121,6 +150,7 @@ h2{font-size:19px;margin:22px 0 10px;letter-spacing:-.01em}
   <!-- Step 1: service -->
   <section id="s-service">
     <h2>Какую услугу хотите?</h2>
+    <p class="muted service-intro">Выберите одну услугу для записи</p>
     <div id="services"></div>
   </section>
 
@@ -295,13 +325,29 @@ const isoDate = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDat
 const durText = m => (m >= 60 ? Math.floor(m / 60) + ' ч' : '') + (m % 60 ? ' ' + (m % 60) + ' мин' : '');
 
 /* ---------- Render ---------- */
+
+const serviceEscape = value => String(value ?? '').replace(/[&<>"']/g, c =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const serviceSvg = path => '<svg viewBox="0 0 24 24" aria-hidden="true">' + path + '</svg>';
+function serviceIcon(name) {
+  const s = String(name).toLowerCase();
+  if (/шин|колес|шиномонтаж/.test(s)) return serviceSvg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>');
+  if (/диагност/.test(s)) return serviceSvg('<path d="M3 12h4l3-7 4 14 3-7h4"/>');
+  if (/масл|фильтр/.test(s)) return serviceSvg('<path d="M12 3s-7 8-7 13a7 7 0 0 0 14 0c0-5-7-13-7-13z"/>');
+  if (/тормоз|колод/.test(s)) return serviceSvg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 5h.01M19 12h.01M12 19h.01M5 12h.01"/>');
+  if (/кузов|мойк|полиров/.test(s)) return serviceSvg('<path d="m4 15 2-6 3-4h6l3 4 2 6v4h-3v-2H7v2H4zM6 12h12M7 15h2m6 0h2"/>');
+  return serviceSvg('<path d="M14 5a5 5 0 0 0-6 6l-5 5 4 4 5-5a5 5 0 0 0 6-6l-3 3-4-4z"/>');
+}
 function renderServices() {
-  $('services').innerHTML = SERVICES.map(s => `
-    <button class="card" data-svc="${s.id}" aria-pressed="${state.service?.id === s.id}">
-      <div class="row"><b>${s.name}</b><span class="price">${money(s.price)}</span></div>
-      <div class="muted" style="margin-top:4px">${s.desc}</div>
-      <div class="muted" style="margin-top:6px">Около ${durText(s.duration)}</div>
-    </button>`).join('');
+  $('services').innerHTML = SERVICES.map(s =>
+    '<button type="button" class="service-choice" data-svc="' + serviceEscape(s.id) +
+    '" aria-pressed="' + (state.service?.id === s.id) + '"><span class="service-icon">' +
+    serviceIcon(s.name) + '</span><span><b>' + serviceEscape(s.name) +
+    '</b><span class="service-desc">' + serviceEscape(s.desc) +
+    '</span><span class="service-duration">Около ' + serviceEscape(durText(s.duration)) +
+    '</span></span><span class="price">' + money(s.price) + '</span><span class="service-check">' +
+    serviceSvg('<path d="m5 12 4 4 10-10"/>') + '</span></button>'
+  ).join('');
 }
 
 let calendarMonth = null;
@@ -385,7 +431,8 @@ function renderSlots(animate = false) {
 
 function renderSummary() {
   const parts = [];
-  if (state.service) parts.push(`<b>${state.service.name}</b>`);
+  if (state.service) parts.push('<b>' + serviceEscape(state.service.name) + '</b>' +
+    (state.step === 1 ? ' · ' + money(state.service.price) : ''));
   if (state.date) parts.push(`${new Date(state.date + 'T00:00').getDate()} ${MON[new Date(state.date + 'T00:00').getMonth()]}`);
   if (state.time) parts.push(state.time);
   if (state.car) parts.push(state.car);
@@ -554,7 +601,8 @@ document.addEventListener('click', e => {
     const selected = SERVICES.find(s => s.id === svc.dataset.svc);
     if (state.service?.id !== selected.id) state.time = null;
     state.service = selected;
-    renderServices(); renderSummary(); updateNext();
+    $('services').querySelectorAll('[data-svc]').forEach(b => b.setAttribute('aria-pressed', String(b === svc)));
+    renderSummary(); updateNext();
     return;
   }
   const day = e.target.closest('[data-day]');
