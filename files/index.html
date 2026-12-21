@@ -141,26 +141,73 @@ dialog[open]{opacity:1;transform:scale(1)}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition-duration:0.01ms !important;animation-duration:0.01ms !important}
 }
+/* Sidebar */
+.brand{display:flex;align-items:center;gap:10px}
+.logo{width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#4ADE80,#16A34A);display:grid;place-items:center;color:#0E1B2C;flex:none}
+.logo svg{width:18px;height:18px}
+aside .nav{display:flex;align-items:center;gap:10px;border-radius:10px;padding:10px 12px;color:#94A3B8}
+aside .nav svg{width:18px;height:18px;flex:none}
+aside .nav:hover{background:rgba(255,255,255,.05);color:#fff}
+aside .nav[aria-current="page"]{background:rgba(74,222,128,.12);color:#fff}
+aside .nav[aria-current="page"] svg{color:#4ADE80}
+.me{display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;background:rgba(255,255,255,.04);margin-bottom:8px}
+.me .av{width:34px;height:34px;font-size:13px;background:rgba(74,222,128,.18);color:#4ADE80;flex:none}
+.me b{display:block;font-size:13px;color:#E2E8F0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.me .sync-text{font-size:11px;color:#94A3B8;margin-top:2px}
+
+/* Stage icons */
+.col-ic{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:7px;background:var(--c);color:#fff;flex:none}
+.col-ic svg{width:14px;height:14px}
+.col-title{flex:1;min-width:0}
+.empty-stage{display:grid;justify-items:center;gap:8px;padding:18px 8px;color:var(--muted);font-size:13px;text-align:center}
+.empty-stage svg{width:30px;height:30px;color:var(--c,var(--muted));opacity:.75}
+
+/* Custom dropdown */
+.dd{position:relative}
+.dd-btn{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:10px 12px;text-align:left;font:inherit;cursor:pointer;transition:border-color 160ms ease-out}
+.dd-btn:hover{border-color:var(--accent)}
+.dd-btn svg{width:16px;height:16px;color:var(--muted);flex:none;transition:transform 180ms ease-out}
+.dd.open .dd-btn svg{transform:rotate(180deg)}
+.dd-list{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 6px);background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(14,27,44,.16);padding:6px;max-height:260px;overflow:auto;opacity:0;transform:translateY(-4px) scale(0.98);transform-origin:top center;pointer-events:none;transition:opacity 160ms ease-out,transform 160ms ease-out}
+.dd.open .dd-list{opacity:1;transform:none;pointer-events:auto}
+.dd-opt{display:block;width:100%;text-align:left;padding:9px 10px;border:0;background:none;border-radius:8px;color:var(--ink);font:inherit;cursor:pointer}
+.dd-opt:hover{background:var(--bg)}
+.dd-opt.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+
+/* Phones: floating glass bottom bar */
+@media (max-width:760px){
+  body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+  .tabbar{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));padding:6px;border-radius:28px;background:rgba(255,255,255,.55);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);border:1px solid rgba(255,255,255,.7);box-shadow:0 10px 30px rgba(14,27,44,.18),inset 0 1px 0 rgba(255,255,255,.8);flex-wrap:nowrap;gap:2px}
+  .tabbar .nav{flex-direction:column;gap:3px;padding:8px 2px;border-radius:22px;font-size:11px;color:#475569}
+  .tabbar .nav svg{width:22px;height:22px}
+  .tabbar .nav[aria-current="page"]{background:rgba(14,27,44,.09);color:var(--ink)}
+  .tabbar .sync-m{position:absolute;left:0;right:0;bottom:calc(100% + 6px);text-align:center;font-size:11px;color:#475569;padding:0;flex-basis:auto;order:0}
+}
+
+/* Reduced motion also covers the new elements */
+@media (prefers-reduced-motion:reduce){
+  .dd-list,.dd-btn svg{transition:none !important}
+}
 </style>
 </head>
 <body>
 <aside>
-  <div class="brand">Авто<span>Сервис</span></div>
-  <button class="nav" data-go="dashboard">Главная</button>
-  <button class="nav" data-go="contacts">Контакты</button>
-  <button class="nav" data-go="deals">Заказы</button>
-  <button class="nav" data-go="tasks">Задачи</button>
-  <div class="sync-text" style="margin-top:auto;padding:0 12px 10px;font-size:12px;color:#94A3B8"></div>
-  <button class="nav" data-act="logout">Выйти</button>
+  <div class="brand"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0 5.4 5.4L11 20.8a2.1 2.1 0 0 1-3-3L17.1 8.7a4 4 0 0 1-2.4-2.4z"/></svg></span><span>Авто<span>Сервис</span></span></div>
+  <button class="nav" data-go="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Главная</button>
+  <button class="nav" data-go="contacts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Контакты</button>
+  <button class="nav" data-go="deals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 12h6M9 16h4"/></svg>Заказы</button>
+  <button class="nav" data-go="tasks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12l3 3 5-6"/></svg>Задачи</button>
+  <div class="me" style="margin-top:auto"><span class="av" id="me-av">?</span><div style="min-width:0"><b id="me-mail">—</b><div class="sync-text"></div></div></div>
+  <button class="nav" data-act="logout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Выйти</button>
 </aside>
 <main id="app"></main>
 <nav class="tabbar">
   <div class="sync-text sync-m"></div>
-  <button class="nav" data-go="dashboard">Главная</button>
-  <button class="nav" data-go="contacts">Контакты</button>
-  <button class="nav" data-go="deals">Заказы</button>
-  <button class="nav" data-go="tasks">Задачи</button>
-  <button class="nav" data-act="logout">Выйти</button>
+  <button class="nav" data-go="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span>Главная</span></button>
+  <button class="nav" data-go="contacts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Клиенты</span></button>
+  <button class="nav" data-go="deals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 12h6M9 16h4"/></svg><span>Заказы</span></button>
+  <button class="nav" data-go="tasks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12l3 3 5-6"/></svg><span>Задачи</span></button>
+  <button class="nav" data-act="logout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span>Выйти</span></button>
 </nav>
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
 
@@ -168,6 +215,15 @@ dialog[open]{opacity:1;transform:scale(1)}
 const KEY = 'crm-ru-v1';
 const STAGES = [['new','Заявка'],['diag','Диагностика'],['approve','Согласование'],['repair','В ремонте'],['ready','Готов'],['done','Выдан']];
 const STAGE_COLOR = {new:'#94A3B8',diag:'#2563EB',approve:'#D97706',repair:'#7C3AED',ready:'#0891B2',done:'#16A34A'};
+const ic = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const STAGE_ICON = {
+  new: ic('<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>'),
+  diag: ic('<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>'),
+  approve: ic('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'),
+  repair: ic('<path d="M14.7 6.3a4 4 0 0 0 5.4 5.4L11 20.8a2.1 2.1 0 0 1-3-3L17.1 8.7a4 4 0 0 1-2.4-2.4z"/>'),
+  ready: ic('<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>'),
+  done: ic('<path d="M5 3v18M5 4h11l-2 4 2 4H5"/>')
+};
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid = () => Math.random().toString(36).slice(2, 10);
 const todayISO = () => new Date().toISOString().slice(0, 10);
@@ -350,6 +406,19 @@ let view = 'dashboard', query = '';
 const contactName = id => (db.contacts.find(c => c.id === id) || {}).name || '—';
 
 /* ---------- views ---------- */
+function setMe() {
+  let mail = '—';
+  try {
+    let b64 = session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    mail = JSON.parse(atob(b64)).email || mail;
+  } catch (e) {}
+  const m = document.getElementById('me-mail');
+  if (m) m.textContent = mail;
+  const av = document.getElementById('me-av');
+  if (av) av.textContent = mail[0].toUpperCase();
+}
+
 function viewLogin() {
   return `
   <div class="card dlg" style="max-width:360px;margin:10vh auto">
@@ -366,6 +435,7 @@ function render() {
   document.querySelectorAll('.nav').forEach(b => b.setAttribute('aria-current', b.dataset.go === view ? 'page' : 'false'));
   const app = document.getElementById('app');
   if (!session) { app.innerHTML = viewLogin(); return; }
+  setMe();
   const map = {dashboard: viewDashboard, contacts: viewContacts, deals: viewDeals, tasks: viewTasks};
   app.innerHTML = map[view]();
 }
@@ -427,9 +497,9 @@ function viewDeals() {
     const items = db.deals.filter(d => d.stage === key);
     const sum = items.reduce((s, d) => s + d.amount, 0);
     return `<div class="col" style="--c:${STAGE_COLOR[key]}" data-drop="${key}">
-      <h3>${label} <span class="sum">${money(sum)}</span></h3>
+      <h3><span class="col-ic">${STAGE_ICON[key]}</span><span class="col-title">${label}</span> <span class="sum">${money(sum)}</span></h3>
       ${items.map(d => `<div class="deal" draggable="true" data-deal="${d.id}" data-act="edit-deal" data-id="${d.id}">
-        <b>${esc(d.title)}</b><div class="muted">${esc(contactName(d.contactId))}</div><div class="amt">${money(d.amount)}</div></div>`).join('') || '<div class="muted">Пусто</div>'}
+        <b>${esc(d.title)}</b><div class="muted">${esc(contactName(d.contactId))}</div><div class="amt">${money(d.amount)}</div></div>`).join('') || `<div class="empty-stage">${STAGE_ICON[key]}<span>Пока пусто</span></div>`}
     </div>`;
   }).join('');
   return `
@@ -491,14 +561,43 @@ function contactDialog(id) {
     </div>`);
 }
 
+function dd(id, options, selected) {
+  const cur = options.find(o => o[0] === selected) || options[0] || ['', '—'];
+  return `<div class="dd"><input type="hidden" id="${id}" value="${esc(cur[0])}">
+    <button type="button" class="dd-btn" data-dd-toggle><span class="dd-val">${esc(cur[1])}</span>${ic('<path d="M6 9l6 6 6-6"/>')}</button>
+    <div class="dd-list">${options.map(([v, l]) => `<button type="button" class="dd-opt${v === cur[0] ? ' on' : ''}" data-dd-pick="${esc(v)}">${esc(l)}</button>`).join('')}</div>
+  </div>`;
+}
+function closeDd() { document.querySelectorAll('.dd.open').forEach(d => d.classList.remove('open')); }
+document.addEventListener('click', e => {
+  const tog = e.target.closest('[data-dd-toggle]');
+  const pick = e.target.closest('[data-dd-pick]');
+  if (tog) {
+    const box = tog.closest('.dd');
+    const wasOpen = box.classList.contains('open');
+    closeDd();
+    if (!wasOpen) box.classList.add('open');
+    return;
+  }
+  if (pick) {
+    const box = pick.closest('.dd');
+    box.querySelector('input').value = pick.dataset.ddPick;
+    box.querySelector('.dd-val').textContent = pick.textContent;
+    box.querySelectorAll('.dd-opt').forEach(o => o.classList.toggle('on', o === pick));
+    closeDd();
+    return;
+  }
+  if (!e.target.closest('.dd')) closeDd();
+});
+
 function dealDialog(id) {
   const d = db.deals.find(x => x.id === id) || {title:'', contactId: db.contacts[0]?.id, amount: '', stage: 'new'};
   openDialog(`
     <h2>${id ? 'Сделка' : 'Новая сделка'}</h2>
     <label>Название<input id="f-title" value="${esc(d.title)}" placeholder="Например, Замена масла"></label>
-    <label>Клиент<select id="f-contact">${contactOptions(d.contactId)}</select></label>
+    <label>Клиент${dd('f-contact', db.contacts.map(c => [c.id, c.name]), d.contactId)}</label>
     <label>Сумма, ₸<input id="f-amount" type="number" min="0" value="${d.amount}"></label>
-    <label>Этап<select id="f-stage">${STAGES.map(([k,l]) => `<option value="${k}" ${k === d.stage ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <label>Этап${dd('f-stage', STAGES, d.stage)}</label>
     <div class="row">
       ${id ? '<button class="btn danger" data-act="del-deal">Удалить</button>' : ''}
       <span class="grow"></span>
@@ -513,7 +612,7 @@ function taskDialog(id) {
     <h2>${id ? 'Задача' : 'Новая задача'}</h2>
     <label>Что нужно сделать<input id="f-title" value="${esc(t.title)}" placeholder="Например, перезвонить клиенту"></label>
     <label>Срок<input id="f-due" type="date" value="${t.due || ''}"></label>
-    <label>Клиент<select id="f-contact"><option value="">Без клиента</option>${contactOptions(t.contactId)}</select></label>
+    <label>Клиент${dd('f-contact', [['', 'Без клиента']].concat(db.contacts.map(c => [c.id, c.name])), t.contactId)}</label>
     <div class="row">
       ${id ? '<button class="btn danger" data-act="del-task">Удалить</button>' : ''}
       <span class="grow"></span>
