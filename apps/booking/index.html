@@ -126,7 +126,10 @@ const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJ
 /* ---------- Configuration: loaded from the database after the business is found ---------- */
 const BUSINESS = {
   // subdomain: chistka.yourdomain.kz -> chistka; for testing: ?b=chistka
-  slug: new URLSearchParams(location.search).get('b') || location.hostname.split('.')[0],
+  // ?b=... has priority. On the plain vercel.app address use the main business.
+  // On your own domain the subdomain is the slug (chistka.ваш-домен.kz -> chistka).
+  slug: new URLSearchParams(location.search).get('b')
+        || (location.hostname.endsWith('.vercel.app') ? 'abo-vv' : location.hostname.split('.')[0]),
   name: 'Чистый салон',
   address: 'Алматы, ул. Примерная, 1',
   workFrom: 9,          // opening hour
