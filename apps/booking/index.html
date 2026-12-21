@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E1B2C">
+<title>Запись на услугу</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+:root{--bg:#F3F5F8;--panel:#FFFFFF;--ink:#0E1B2C;--muted:#667085;--line:#E4E8EE;--accent:#16A34A;--accent-soft:#E7F6EC;--danger:#B42318;--r:14px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Golos Text",system-ui,-apple-system,"Segoe UI",sans-serif;padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:520px;margin:0 auto;padding:20px 16px}
+.top{background:var(--ink);color:#fff;padding:22px 16px 18px;border-radius:0 0 22px 22px}
+.top small{color:#94A3B8;font-size:13px}
+.top h1{margin:4px 0 0;font-size:22px;letter-spacing:-.01em}
+.steps{display:flex;gap:6px;margin-top:14px}
+.steps i{flex:1;height:4px;border-radius:4px;background:rgba(255,255,255,.18)}
+.steps i.on{background:#4ADE80}
+h2{font-size:19px;margin:22px 0 10px;letter-spacing:-.01em}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:10px;text-align:left;width:100%;display:block;transition:border-color 160ms ease-out,box-shadow 160ms ease-out}
+.card[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.card:active{transform:scale(0.99)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.card b{font-weight:600}
+.muted{color:var(--muted);font-size:14px}
+.price{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;margin:0 -16px;padding-left:16px;padding-right:16px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;min-width:64px;text-align:center;padding:10px 12px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
+.chip span{display:block;font-size:12px;color:var(--muted)}
+.chip b{font-size:17px;font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chip[aria-pressed="true"] span{color:#94A3B8}
+.chip:disabled{opacity:.4;cursor:not-allowed}
+.slots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.slot{padding:12px 6px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-variant-numeric:tabular-nums}
+.slot[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.slot:disabled{opacity:.35;text-decoration:line-through;cursor:not-allowed}
+.field{display:grid;gap:6px;margin-bottom:12px;font-size:14px;color:var(--muted)}
+.field input,.field textarea{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:12px 14px;color:var(--ink);width:100%;font-size:16px}
+.field textarea{min-height:76px;resize:vertical}
+.err{color:var(--danger);font-size:14px;margin:-4px 0 10px}
+.bar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));max-width:496px;margin:0 auto;display:flex;gap:10px;align-items:center;padding:10px;border-radius:22px;background:rgba(255,255,255,.7);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);border:1px solid rgba(255,255,255,.8);box-shadow:0 10px 30px rgba(14,27,44,.18)}
+.bar .sum{flex:1;min-width:0;font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .sum b{color:var(--ink);font-weight:600}
+.btn{background:var(--ink);color:#fff;border:0;border-radius:14px;padding:13px 18px;font-weight:600;transition:transform 160ms ease-out,opacity 160ms ease-out}
+.btn:active{transform:scale(0.97)}
+.btn:disabled{opacity:.35;cursor:not-allowed;transform:none}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.done{text-align:center;padding:24px 8px}
+.done .mark{width:64px;height:64px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;margin:0 auto 14px;font-size:30px}
+.hidden{display:none !important}
+@media (prefers-reduced-motion:reduce){*{transition:none !important}}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <small id="biz-addr"></small>
+  <h1 id="biz-name"></h1>
+  <div class="steps" aria-hidden="true"><i></i><i></i><i></i></div>
+</header>
+
+<main class="wrap">
+
+  <!-- Step 1: service -->
+  <section id="s-service">
+    <h2>Какую услугу хотите?</h2>
+    <div id="services"></div>
+  </section>
+
+  <!-- Step 2: date and time -->
+  <section id="s-time" class="hidden">
+    <h2>Когда удобно?</h2>
+    <div class="chips" id="days"></div>
+    <div class="slots" id="slots" style="margin-top:6px"></div>
+    <p class="muted" id="slot-hint" style="margin-top:12px"></p>
+  </section>
+
+  <!-- Step 3: contact -->
+  <section id="s-contact" class="hidden">
+    <h2>Ваши данные</h2>
+    <label class="field">Имя<input id="f-name" autocomplete="name" placeholder="Как к вам обращаться"></label>
+    <label class="field">Телефон<input id="f-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 700 000 00 00"></label>
+    <label class="field">Марка и модель авто<input id="f-car" placeholder="Например, Hyundai Solaris"></label>
+    <label class="field">Комментарий<textarea id="f-comment" placeholder="Пятна, запахи, пожелания"></textarea></label>
+    <p class="err hidden" id="f-err"></p>
+  </section>
+
+  <!-- Step 4: done -->
+  <section id="s-done" class="hidden">
+    <div class="done card">
+      <div class="mark">✓</div>
+      <h2 style="margin-top:0">Заявка отправлена</h2>
+      <p class="muted" id="done-text"></p>
+      <button class="btn ghost" id="again" style="margin-top:12px">Записаться ещё</button>
+    </div>
+  </section>
+
+</main>
+
+<div class="bar" id="bar">
+  <div class="sum" id="sum"></div>
+  <button class="btn" id="next" disabled>Далее</button>
+</div>
+
+<script>
+/* ---------- Connection: public anon key only, safe to be in the browser ---------- */
+const SB_URL = 'https://urcbiitplghztgebkubx.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVyY2JpaXRwbGdoenRnZWJrdWJ4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4MTgyNDYsImV4cCI6MjExMzM5NDI0Nn0.yQ83li7KT7mUMZw3k0Z0rU6kQWbysLJOo8-qkSBZor8';
+
+/* ---------- Configuration: loaded from the database after the business is found ---------- */
+const BUSINESS = {
+  // subdomain: chistka.yourdomain.kz -> chistka; for testing: ?b=chistka
+  slug: new URLSearchParams(location.search).get('b') || location.hostname.split('.')[0],
+  name: 'Чистый салон',
+  address: 'Алматы, ул. Примерная, 1',
+  workFrom: 9,          // opening hour
+  workTo: 19,           // closing hour (last slot starts before it)
+  slotMinutes: 60,
+  daysAhead: 7,
+  closedWeekdays: [0]   // 0 = Sunday
+};
+
+const SERVICES = [
+  {id: 'salon',   name: 'Химчистка салона',   desc: 'Сиденья, пол, потолок, ковры', price: 45000, duration: 240},
+  {id: 'seats',   name: 'Химчистка сидений',  desc: 'Кожа или ткань, пятна и запахи', price: 18000, duration: 120},
+  {id: 'body',    name: 'Мойка кузова',       desc: 'Бесконтактная мойка с воском', price: 6000, duration: 60},
+  {id: 'polish',  name: 'Полировка кузова',   desc: 'Удаление царапин и матовости', price: 60000, duration: 360}
+];
+
+/* Busy times: ISO start times received from the server (slot_locks) */
+let busy = new Set();
+function busySlots(dateISO) {
+  const out = [];
+  for (const iso of busy) {
+    const d = new Date(iso);
+    if (isoDate(d) === dateISO) out.push(pad(d.getHours()) + ':00');
+  }
+  return out;
+}
+
+async function pub(path, opts = {}) {
+  const res = await fetch(SB_URL + '/rest/v1/' + path, {
+    method: opts.method || 'GET',
+    headers: {
+      apikey: SB_KEY,
+      Authorization: 'Bearer ' + SB_KEY,
+      'Content-Type': 'application/json',
+      ...(opts.prefer ? {Prefer: opts.prefer} : {})
+    },
+    body: opts.body ? JSON.stringify(opts.body) : undefined
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error(text);
+  return text ? JSON.parse(text) : null;
+}
+
+async function loadBusiness() {
+  const [biz] = await pub(`businesses?slug=eq.${encodeURIComponent(BUSINESS.slug)}&select=*`);
+  if (!biz) throw new Error('business not found');
+  Object.assign(BUSINESS, {
+    name: biz.name, address: biz.address, workFrom: biz.work_from, workTo: biz.work_to,
+    slotMinutes: biz.slot_minutes, daysAhead: biz.days_ahead, closedWeekdays: biz.closed_weekdays
+  });
+  const svcs = await pub(`services?business=eq.${encodeURIComponent(BUSINESS.slug)}&active=eq.true&select=id,name,description,price,duration&order=price.asc`);
+  SERVICES.splice(0, SERVICES.length, ...svcs.map(s => ({id: s.id, name: s.name, desc: s.description, price: Number(s.price), duration: s.duration})));
+}
+
+async function loadBusy() {
+  const from = new Date(Date.now() - 864e5).toISOString();
+  const rows = await pub(`slot_locks?business=eq.${encodeURIComponent(BUSINESS.slug)}&starts_at=gte.${encodeURIComponent(from)}&select=starts_at`);
+  busy = new Set(rows.map(r => r.starts_at));
+  if (state.date) renderSlots();
+  // If the chosen time was just taken by someone else, drop it and say so
+  if (state.time && state.date && busySlots(state.date).includes(state.time)) {
+    state.time = null;
+    renderSlots();
+    $('slot-hint').textContent = 'Это время только что заняли. Выберите другое.';
+    renderSummary();
+    updateNext();
+  }
+}
+
+function startRealtime() {
+  const client = window.supabase.createClient(SB_URL, SB_KEY);
+  // Any change in busy times reloads the list. Only start times are shared, no personal data.
+  client.channel('busy-' + BUSINESS.slug)
+    .on('postgres_changes', {event: '*', schema: 'public', table: 'slot_locks'}, () => loadBusy())
+    .subscribe();
+}
+
+/* ---------- State ---------- */
+const state = {step: 1, service: null, date: null, time: null, name: '', phone: '', car: '', comment: ''};
+const $ = id => document.getElementById(id);
+const money = n => new Intl.NumberFormat('ru-RU').format(n) + ' ₸';
+const pad = n => String(n).padStart(2, '0');
+const WD = ['вс','пн','вт','ср','чт','пт','сб'];
+const MON = ['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
+const isoDate = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const durText = m => (m >= 60 ? Math.floor(m / 60) + ' ч' : '') + (m % 60 ? ' ' + (m % 60) + ' мин' : '');
+
+/* ---------- Render ---------- */
+function renderServices() {
+  $('services').innerHTML = SERVICES.map(s => `
+    <button class="card" data-svc="${s.id}" aria-pressed="${state.service?.id === s.id}">
+      <div class="row"><b>${s.name}</b><span class="price">${money(s.price)}</span></div>
+      <div class="muted" style="margin-top:4px">${s.desc}</div>
+      <div class="muted" style="margin-top:6px">Около ${durText(s.duration)}</div>
+    </button>`).join('');
+}
+
+function renderDays() {
+  const days = [];
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  for (let i = 0; i < BUSINESS.daysAhead; i++) {
+    const d = new Date(today); d.setDate(today.getDate() + i);
+    days.push(d);
+  }
+  $('days').innerHTML = days.map(d => {
+    const closed = BUSINESS.closedWeekdays.includes(d.getDay());
+    const iso = isoDate(d);
+    return `<button class="chip" data-day="${iso}" aria-pressed="${state.date === iso}" ${closed ? 'disabled' : ''}>
+      <span>${WD[d.getDay()]}</span><b>${d.getDate()}</b><span>${MON[d.getMonth()]}</span></button>`;
+  }).join('');
+}
+
+function slotTimes(dateISO) {
+  const out = [];
+  const now = new Date();
+  for (let h = BUSINESS.workFrom; h < BUSINESS.workTo; h += BUSINESS.slotMinutes / 60) {
+    const start = new Date(dateISO + 'T' + pad(h) + ':00');
+    const past = start <= now;
+    const busy = busySlots(dateISO).includes(pad(h) + ':00');
+    out.push({time: pad(h) + ':00', disabled: past || busy});
+  }
+  return out;
+}
+
+function renderSlots() {
+  if (!state.date) { $('slots').innerHTML = ''; $('slot-hint').textContent = 'Выберите день.'; return; }
+  const list = slotTimes(state.date);
+  const free = list.filter(s => !s.disabled).length;
+  $('slots').innerHTML = list.map(s => `
+    <button class="slot" data-time="${s.time}" aria-pressed="${state.time === s.time}" ${s.disabled ? 'disabled' : ''}>${s.time}</button>`).join('');
+  $('slot-hint').textContent = free ? '' : 'На этот день свободного времени нет. Выберите другой.';
+}
+
+function renderSummary() {
+  const parts = [];
+  if (state.service) parts.push(`<b>${state.service.name}</b>`);
+  if (state.date) parts.push(`${new Date(state.date + 'T00:00').getDate()} ${MON[new Date(state.date + 'T00:00').getMonth()]}`);
+  if (state.time) parts.push(state.time);
+  $('sum').innerHTML = parts.length ? parts.join(' · ') : 'Выберите услугу';
+}
+
+function showStep(n) {
+  state.step = n;
+  $('s-service').classList.toggle('hidden', n !== 1);
+  $('s-time').classList.toggle('hidden', n !== 2);
+  $('s-contact').classList.toggle('hidden', n !== 3);
+  $('s-done').classList.toggle('hidden', n !== 4);
+  document.querySelectorAll('.steps i').forEach((el, i) => el.classList.toggle('on', i < Math.min(n, 3)));
+  $('bar').classList.toggle('hidden', n === 4);
+  if (n === 2) { renderDays(); renderSlots(); }
+  renderSummary();
+  updateNext();
+  window.scrollTo({top: 0, behavior: 'smooth'});
+}
+
+/* ---------- Validation ---------- */
+function validContact() {
+  const phoneDigits = state.phone.replace(/\D/g, '');
+  if (!state.name.trim()) return 'Укажите имя';
+  if (phoneDigits.length < 10) return 'Укажите телефон полностью';
+  return '';
+}
+
+function updateNext() {
+  const btn = $('next');
+  if (state.step === 1) { btn.textContent = 'Далее'; btn.disabled = !state.service; }
+  if (state.step === 2) { btn.textContent = 'Далее'; btn.disabled = !(state.date && state.time); }
+  if (state.step === 3) { btn.textContent = 'Отправить заявку'; btn.disabled = false; }
+}
+
+/* ---------- Booking ---------- */
+function buildBooking() {
+  const [y, m, d] = state.date.split('-').map(Number);
+  const [hh] = state.time.split(':').map(Number);
+  return {
+    business: BUSINESS.slug,
+    service_id: state.service.id,
+    service_name: state.service.name,
+    price: state.service.price,
+    starts_at: new Date(y, m - 1, d, hh, 0).toISOString(),
+    client_name: state.name.trim(),
+    client_phone: state.phone.trim(),
+    car: state.car.trim(),
+    comment: state.comment.trim(),
+    created_at: new Date().toISOString()
+  };
+}
+
+/* The server checks the time and creates the booking in one step */
+async function sendBooking(b) {
+  try {
+    await pub('rpc/book_slot', {
+      method: 'POST',
+      body: {
+        p_business: b.business, p_service_id: b.service_id, p_starts_at: b.starts_at,
+        p_name: b.client_name, p_phone: b.client_phone, p_car: b.car, p_comment: b.comment
+      }
+    });
+    return {ok: true};
+  } catch (e) {
+    return {ok: false, error: String(e.message).includes('slot_taken') ? 'slot_taken' : 'failed'};
+  }
+}
+
+async function submit() {
+  const err = validContact();
+  $('f-err').textContent = err;
+  $('f-err').classList.toggle('hidden', !err);
+  if (err) return;
+  const btn = $('next');
+  btn.disabled = true; btn.textContent = 'Отправляем…';
+  const res = await sendBooking(buildBooking());
+  btn.disabled = false;
+  if (res.error === 'slot_taken') {
+    state.time = null;
+    await loadBusy();
+    showStep(2);
+    $('slot-hint').textContent = 'Это время только что заняли. Выберите другое.';
+    return;
+  }
+  if (!res.ok) { btn.textContent = 'Отправить заявку'; $('f-err').textContent = 'Не получилось отправить. Попробуйте ещё раз.'; $('f-err').classList.remove('hidden'); return; }
+  $('done-text').textContent = `${state.service.name}, ${state.date.split('-').reverse().join('.')} в ${state.time}. Мы свяжемся с вами по номеру ${state.phone} для подтверждения.`;
+  showStep(4);
+}
+
+/* ---------- Events ---------- */
+document.addEventListener('click', e => {
+  const svc = e.target.closest('[data-svc]');
+  if (svc) {
+    state.service = SERVICES.find(s => s.id === svc.dataset.svc);
+    renderServices(); renderSummary(); updateNext();
+    return;
+  }
+  const day = e.target.closest('[data-day]');
+  if (day) { state.date = day.dataset.day; state.time = null; renderDays(); renderSlots(); renderSummary(); updateNext(); return; }
+  const slot = e.target.closest('[data-time]');
+  if (slot) { state.time = slot.dataset.time; renderSlots(); renderSummary(); updateNext(); return; }
+  if (e.target.closest('#again')) { Object.assign(state, {service: null, date: null, time: null, name: '', phone: '', car: '', comment: ''}); renderServices(); showStep(1); }
+});
+
+$('next').addEventListener('click', () => {
+  if (state.step === 1) return showStep(2);
+  if (state.step === 2) return showStep(3);
+  if (state.step === 3) return submit();
+});
+
+['name', 'phone', 'car', 'comment'].forEach(k => {
+  const el = $('f-' + k);
+  el.addEventListener('input', () => { state[k] = el.value; });
+});
+
+/* ---------- Start ---------- */
+async function init() {
+  try {
+    await loadBusiness();
+  } catch (e) {
+    document.querySelector('.wrap').innerHTML = '<p class="muted">Страница не найдена. Проверьте ссылку.</p>';
+    $('bar').classList.add('hidden');
+    return;
+  }
+  $('biz-name').textContent = BUSINESS.name;
+  $('biz-addr').textContent = BUSINESS.address;
+  renderServices();
+  showStep(1);
+  await loadBusy();
+  startRealtime();
+}
+init();
+</script>
+</body>
+</html>
