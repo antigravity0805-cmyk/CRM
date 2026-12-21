@@ -84,6 +84,24 @@ dialog::backdrop{background:rgba(10,20,18,.45)}
  .nav{white-space:nowrap;width:auto}
  .hide-m{display:none}
 }
+h1{font-size:28px}
+.card{border-radius:14px}
+.hero{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;margin-bottom:14px}
+.hero .card{padding:24px}
+.hero small,.funnel small{color:var(--muted);font-size:13px}
+.hero b{display:block;font-size:34px;letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin:8px 0 4px}
+.hero-main{border-top:3px solid var(--accent)}
+.hero-side b{font-size:26px}
+.funnel{display:flex;gap:12px;align-items:flex-end;padding:22px 24px 16px;margin-bottom:24px}
+.fstep{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;min-width:0}
+.fbar{width:100%;max-width:64px;background:var(--c);border-radius:8px 8px 3px 3px;min-height:6px}
+.fstep b{font-size:16px;font-variant-numeric:tabular-nums}
+.fstep span{font-size:12px;color:var(--muted);text-align:center;line-height:1.2}
+.who{display:flex;align-items:center;gap:12px}
+.who b{font-weight:600}
+.av{width:36px;height:36px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.deal{border-left:3px solid var(--c,var(--line));border-radius:10px;padding:12px 14px}
+@media (max-width:760px){.hero{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -230,6 +248,7 @@ function stopRealtime() {
 
 function persist() {
   localStorage.setItem(SYNC_KEY, JSON.stringify(synced));
+  try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {}
 }
 
 // Sends local changes to the server. Returns true only if everything was sent.
@@ -313,12 +332,25 @@ function viewDashboard() {
   const upcoming = db.tasks.filter(t => !t.done).sort((a, b) => (a.due || 'z').localeCompare(b.due || 'z')).slice(0, 5);
   return `
   <header class="top"><h1>Главная</h1><button class="btn" data-act="new-deal">Новая сделка</button></header>
-  <div class="stats">
-    <div class="card stat"><small>Контактов</small><b>${db.contacts.length}</b></div>
-    <div class="card stat"><small>Сумма открытых заказов</small><b>${money(open.reduce((s,d)=>s+d.amount,0))}</b></div>
-    <div class="card stat"><small>Получено за ремонты</small><b>${money(paid)}</b></div>
-    <div class="card stat ${dueToday.length ? 'warn' : ''}"><small>Задач на сегодня и просрочено</small><b>${dueToday.length}</b></div>
+  <div class="hero">
+    <div class="card hero-main">
+      <small>В работе сейчас</small>
+      <b>${money(open.reduce((s,d)=>s+d.amount,0))}</b>
+      <span class="muted">${open.length} открытых заказов</span>
+    </div>
+    <div class="card hero-side">
+      <small>Получено за ремонты</small>
+      <b>${money(paid)}</b>
+      <span class="muted">${db.contacts.length} клиентов в базе</span>
+    </div>
   </div>
+  <div class="card funnel">
+    ${STAGES.map(([k, l]) => {
+      const n = db.deals.filter(d => d.stage === k).length;
+      return `<div class="fstep"><div class="fbar" style="--c:${STAGE_COLOR[k]};height:${Math.min(Math.max(n * 24, 8), 140)}px"></div><b>${n}</b><span>${l}</span></div>`;
+    }).join('')}
+  </div>
+  <div class="group">Задачи${dueToday.length ? ` · просрочено или на сегодня: ${dueToday.length}` : ''}</div>
   <div class="card">
     ${upcoming.length ? upcoming.map(taskRow).join('') : '<div class="empty">Задач нет. Добавьте первую в разделе «Задачи».</div>'}
   </div>`;
@@ -329,16 +361,18 @@ function viewContacts() {
   const list = db.contacts.filter(c => !q || [c.name, c.company, c.phone, c.email].some(v => (v || '').toLowerCase().includes(q)));
   const rows = list.map(c => {
     const n = db.deals.filter(d => d.contactId === c.id).length;
+    const lastDeal = db.deals.filter(d => d.contactId === c.id).slice(-1)[0];
+    const ini = (c.name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
     return `<tr data-act="edit-contact" data-id="${c.id}">
-      <td><b>${esc(c.name)}</b><div class="muted">${esc(c.note)}</div></td>
-      <td class="hide-m">${esc(c.company)}</td>
+      <td><div class="who"><span class="av">${esc(ini)}</span><div><b>${esc(c.name)}</b><div class="muted">${esc(c.company)}</div></div></div></td>
       <td class="num">${esc(c.phone)}</td>
+      <td class="num">${lastDeal ? esc(lastDeal.title) : '<span class="muted">Нет заказов</span>'}</td>
       <td class="num">${n}</td></tr>`;
   }).join('');
   return `
   <header class="top"><h1>Контакты</h1><button class="btn" data-act="new-contact">Новый контакт</button></header>
   <div class="toolbar"><input class="search" id="q" placeholder="Поиск по имени, компании, телефону" value="${esc(query)}"></div>
-  <div class="card wrap">${list.length ? `<table><thead><tr><th>Имя</th><th class="hide-m">Автомобиль</th><th>Телефон</th><th>Сделок</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">Ничего не найдено. Измените запрос или добавьте контакт.</div>'}</div>`;
+  <div class="card wrap">${list.length ? `<table><thead><tr><th>Клиент и автомобиль</th><th>Телефон</th><th>Последний заказ</th><th>Заказов</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">Ничего не найдено. Измените запрос или добавьте контакт.</div>'}</div>`;
 }
 
 function viewDeals() {
