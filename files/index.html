@@ -122,6 +122,25 @@ h1{font-size:28px}
   .tabbar .nav[aria-current="page"]{color:var(--ink);border-top-color:var(--accent)}
   .tabbar .sync-m{flex-basis:100%;order:-1;font-size:11px;color:var(--muted);padding:6px 10px 0;text-align:center}
 }
+/* Buttons respond to press immediately; only the properties that change are transitioned */
+.btn,.nav{transition:transform 160ms ease-out,background-color 180ms ease-out,color 180ms ease-out,border-color 180ms ease-out}
+.btn:active,.nav:active{transform:scale(0.97)}
+
+/* Dialogs: short entrance from 95% scale, never from nothing */
+dialog{opacity:0;transform:scale(0.95);transition:opacity 200ms ease-out,transform 200ms ease-out,display 200ms allow-discrete,overlay 200ms allow-discrete}
+dialog[open]{opacity:1;transform:scale(1)}
+@starting-style{dialog[open]{opacity:0;transform:scale(0.95)}}
+
+/* Hover effects only where a real mouse exists, not on phones */
+@media (hover:hover) and (pointer:fine){
+  .deal{transition:transform 180ms ease-out,box-shadow 180ms ease-out}
+  .deal:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(14,27,44,.08)}
+  .btn:hover{filter:brightness(1.1)}
+}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition-duration:0.01ms !important;animation-duration:0.01ms !important}
+}
 </style>
 </head>
 <body>
