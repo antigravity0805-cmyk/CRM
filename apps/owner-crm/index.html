@@ -282,6 +282,26 @@ body.crm-menu-reveal > aside, body.crm-menu-reveal > .tabbar {
   #app [data-act="login"].login-pressed { transform: none; }
 }
 </style>
+
+<style>
+#app .login-arrow{display:grid;place-items:center;min-height:44px}
+.login-arrow svg{width:22px;height:22px;transform-origin:center}
+.login-arrow.login-rewind{animation:login-error-shake 360ms 620ms ease-in-out both}
+.login-arrow.login-rewind svg{animation:login-arrow-rewind 680ms cubic-bezier(.12,.72,.15,1) both}
+@keyframes login-arrow-rewind{
+  0%{transform:rotate(0)}
+  75%{transform:rotate(-690deg)}
+  100%{transform:rotate(-720deg)}
+}
+@keyframes login-error-shake{
+  0%,100%{transform:translateX(0)}
+  20%,60%{transform:translateX(-4px)}
+  40%,80%{transform:translateX(4px)}
+}
+@media(prefers-reduced-motion:reduce){
+  .login-arrow.login-rewind,.login-arrow.login-rewind svg{animation:none!important}
+}
+</style>
 </head>
 <body>
 <aside>
@@ -519,7 +539,10 @@ function viewLogin() {
     <label>Логин<input id="l-email" type="text" autocomplete="username" autocapitalize="off" spellcheck="false"></label>
     <label>Пароль<input id="l-pass" type="password" autocomplete="current-password"></label>
     ${loginError ? `<div style="color:var(--danger);font-size:14px">${loginError}</div>` : ''}
-    <button class="btn" data-act="login">Войти</button>
+    <button class="btn login-arrow ${loginError ? 'login-rewind' : ''}" data-act="login" aria-label="Войти">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+        stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+    </button>
     <div class="muted" style="font-size:13px">Доступ выдаёт администратор. Регистрации нет.</div>
   </div>`;
 }
