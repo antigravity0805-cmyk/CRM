@@ -302,6 +302,53 @@ body.crm-menu-reveal > aside, body.crm-menu-reveal > .tabbar {
   .login-arrow.login-rewind,.login-arrow.login-rewind svg{animation:none!important}
 }
 </style>
+
+<style>
+#app .login-arrow{position:relative;justify-self:center;width:100%;height:48px;border-radius:14px}
+#app .login-arrow.login-rewind{
+  animation:retry-button-shape 1.65s cubic-bezier(.25,.7,.2,1) both,
+    retry-button-shake 330ms 1.2s ease-in-out both;
+}
+#app .login-arrow .retry-arrow-icon{width:22px;height:22px;transform-origin:center}
+#app .login-arrow.login-rewind .retry-arrow-icon{animation:retry-arrow-turn 1.15s cubic-bezier(.12,.72,.15,1) both}
+#app .login-arrow .retry-progress{
+  position:absolute;width:42px;height:42px;opacity:0;pointer-events:none;
+  fill:none;stroke-width:1.6;transform:rotate(-90deg);
+}
+#app .login-arrow .retry-progress circle{stroke:currentColor;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1}
+#app .login-arrow.login-rewind .retry-progress{animation:retry-ring-show 1.65s ease both}
+#app .login-arrow.login-rewind .retry-progress circle{animation:retry-ring-fill 1.65s ease both}
+@keyframes retry-button-shape{
+  0%,100%{width:100%;border-radius:14px}
+  22%,65%{width:48px;border-radius:50%}
+  82%{width:100%;border-radius:14px}
+}
+@keyframes retry-arrow-turn{
+  0%{transform:rotate(0) scale(1)}
+  20%{transform:rotate(-120deg) scale(.78)}
+  75%{transform:rotate(-735deg) scale(.78)}
+  100%{transform:rotate(-720deg) scale(1)}
+}
+@keyframes retry-ring-show{
+  0%,12%,78%,100%{opacity:0}
+  24%,65%{opacity:1}
+}
+@keyframes retry-ring-fill{
+  0%,20%{stroke-dashoffset:1;stroke:#fff}
+  45%{stroke-dashoffset:.45;stroke:#fff}
+  65%{stroke-dashoffset:.25;stroke:var(--danger)}
+  100%{stroke-dashoffset:.25;stroke:var(--danger)}
+}
+@keyframes retry-button-shake{
+  0%,100%{transform:translateX(0)}
+  20%,60%{transform:translateX(-4px)}
+  40%,80%{transform:translateX(4px)}
+}
+@media(prefers-reduced-motion:reduce){
+  #app .login-arrow.login-rewind,#app .login-arrow.login-rewind .retry-arrow-icon,
+  #app .login-arrow.login-rewind .retry-progress,#app .login-arrow.login-rewind .retry-progress circle{animation:none!important}
+}
+</style>
 </head>
 <body>
 <aside>
@@ -540,8 +587,11 @@ function viewLogin() {
     <label>Пароль<input id="l-pass" type="password" autocomplete="current-password"></label>
     ${loginError ? `<div style="color:var(--danger);font-size:14px">${loginError}</div>` : ''}
     <button class="btn login-arrow ${loginError ? 'login-rewind' : ''}" data-act="login" aria-label="Войти">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-        stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+      <svg class="retry-arrow-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4.5 12h14.5M12.5 5.5 19 12l-6.5 6.5"/></svg>
+      <svg class="retry-progress" viewBox="0 0 44 44" aria-hidden="true">
+        <circle cx="22" cy="22" r="19" pathLength="1"/></svg>
     </button>
     <div class="muted" style="font-size:13px">Доступ выдаёт администратор. Регистрации нет.</div>
   </div>`;
