@@ -198,6 +198,88 @@ aside .nav[aria-current="page"] svg{color:#4ADE80}
   .dd-list,.dd-btn svg{transition:none !important}
 }
 </style>
+<style id="crm-motion">
+/* Interface motion */
+@keyframes crm-arrive {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes crm-bar-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+#app.view-enter > header.top,
+#app.view-enter > .hero,
+#app.view-enter > .funnel,
+#app.view-enter > .board,
+#app.view-enter > .group,
+#app.view-enter > .card {
+  animation: crm-arrive 260ms cubic-bezier(.2,.7,.2,1) both;
+}
+#app.view-enter > .hero, #app.view-enter > .board { animation-delay: 35ms; }
+#app.view-enter > .funnel { animation-delay: 70ms; }
+#app.view-enter .fbar {
+  transform-origin: left center;
+  animation: crm-bar-fill 500ms cubic-bezier(.2,.7,.2,1) 90ms both;
+}
+.btn, .nav, .dd-btn {
+  transition: transform 140ms ease-out, background-color 180ms ease-out,
+    color 180ms ease-out, border-color 180ms ease-out, box-shadow 180ms ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn:active, .nav:active, .dd-btn:active { transform: scale(.97); }
+.deal { transition: transform 180ms ease-out, box-shadow 180ms ease-out; }
+@media (hover: hover) and (pointer: fine) {
+  .deal:hover { transform: translateY(-2px); box-shadow: 0 5px 16px rgba(14,27,44,.12); }
+}
+@media (max-width: 760px) {
+  .board {
+    grid-template-columns: repeat(6, minmax(240px, 78vw));
+    scroll-snap-type: x proximity;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .board .col { scroll-snap-align: start; }
+  .tabbar .nav { min-height: 44px; }
+  .btn, .dd-btn { min-height: 44px; }
+  dialog[open] { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #app.view-enter > *, #app.view-enter .fbar,
+  .btn, .nav, .dd-btn, .deal { animation: none !important; transition: none !important; }
+  .btn:active, .nav:active, .dd-btn:active, .deal:hover { transform: none; }
+}
+/* Keep navigation out of the login view until the app renders a section. */
+body:not(.crm-signed-in) { grid-template-columns: minmax(0, 1fr); padding-bottom: 0; }
+body:not(.crm-signed-in) > aside, body:not(.crm-signed-in) > .tabbar { display: none !important; }
+@keyframes crm-menu-open {
+  from { opacity: 0; clip-path: inset(48% 45% round 24px); transform: scale(.96); }
+  to { opacity: 1; clip-path: inset(0 round 0); transform: scale(1); }
+}
+body.crm-menu-reveal > aside, body.crm-menu-reveal > .tabbar {
+  transform-origin: center center;
+  animation: crm-menu-open 500ms cubic-bezier(.16,1,.3,1) both;
+}
+@keyframes crm-login-shine {
+  from { transform: translateX(-130%) skewX(-18deg); }
+  to { transform: translateX(230%) skewX(-18deg); }
+}
+#app [data-act="login"] { position: relative; overflow: hidden; isolation: isolate; }
+#app [data-act="login"]::after {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 38%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.32), transparent);
+  pointer-events: none; transform: translateX(-130%) skewX(-18deg);
+}
+#app [data-act="login"].login-pressed {
+  transform: scale(.97); box-shadow: 0 0 0 5px rgba(22,163,74,.18);
+}
+#app [data-act="login"].login-pressed::after { animation: crm-login-shine 430ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  body.crm-menu-reveal > aside, body.crm-menu-reveal > .tabbar,
+  #app [data-act="login"].login-pressed::after { animation: none !important; }
+  #app [data-act="login"].login-pressed { transform: none; }
+}
+</style>
 </head>
 <body>
 <aside>
@@ -757,6 +839,50 @@ window.addEventListener('online', () => loadRemote());
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
+</script>
+<script>
+// Animate only when the visible section changes, not on every search or edit.
+(() => {
+  const app = document.getElementById('app');
+  if (!app) return;
+  let currentTitle = '';
+  let resetTimer;
+  let menuTimer;
+  const updateMotion = () => {
+    const title = app.querySelector('h1')?.textContent.trim() || '';
+    const wasSignedIn = document.body.classList.contains('crm-signed-in');
+    document.body.classList.toggle('crm-signed-in', Boolean(title));
+    if (title && !wasSignedIn) {
+      document.body.classList.add('crm-menu-reveal');
+      clearTimeout(menuTimer);
+      menuTimer = setTimeout(() => document.body.classList.remove('crm-menu-reveal'), 550);
+    } else if (!title) {
+      document.body.classList.remove('crm-menu-reveal');
+    }
+    if (!title || title === currentTitle) return;
+    currentTitle = title;
+    app.classList.remove('view-enter');
+    requestAnimationFrame(() => {
+      app.classList.add('view-enter');
+      clearTimeout(resetTimer);
+      resetTimer = setTimeout(() => app.classList.remove('view-enter'), 650);
+    });
+  };
+  new MutationObserver(updateMotion).observe(app, { childList: true });
+  const animateLoginButton = () => {
+    const button = app.querySelector('[data-act="login"]');
+    if (!button) return;
+    button.classList.add('login-pressed');
+    setTimeout(() => button.classList.remove('login-pressed'), 450);
+  };
+  document.addEventListener('click', e => {
+    if (e.target.closest('[data-act="login"]')) animateLoginButton();
+  }, true);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && (e.target.id === 'l-email' || e.target.id === 'l-pass')) animateLoginButton();
+  }, true);
+  updateMotion();
+})();
 </script>
 </body>
 </html>
