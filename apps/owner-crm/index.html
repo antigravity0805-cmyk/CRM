@@ -111,7 +111,7 @@ h1{font-size:28px}
 /* Desktop: plain 3D blocks, value above each block, phones keep the rows */
 .fcols{display:none;gap:28px;align-items:stretch;justify-content:center;padding:12px 8px 0}
 .fcol{flex:1;display:flex;flex-direction:column;align-items:center;gap:14px;min-width:0;max-width:160px}
-.fcol-area{height:230px;width:100%;display:flex;align-items:flex-end;justify-content:center}
+.fcol-area{height:260px;width:100%;display:flex;align-items:flex-end;justify-content:center}
 .fbox{position:relative;width:min(68px,72%);height:var(--h);min-height:8px;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 72%,#000) 0%,var(--c) 58%,color-mix(in srgb,var(--c) 86%,#fff) 100%);box-shadow:0 14px 20px -12px color-mix(in srgb,var(--c) 80%,transparent);animation:fbox-rise .7s cubic-bezier(.2,.8,.2,1) both}
 .fbox::before{content:"";position:absolute;left:0;right:0;top:-11px;height:11px;background:color-mix(in srgb,var(--c) 78%,#fff);transform-origin:left bottom;transform:skewX(-40deg)}
 .fbox::after{content:"";position:absolute;top:0;bottom:0;right:0;width:11px;background:color-mix(in srgb,var(--c) 62%,#000);transform-origin:left;transform:skewY(-40deg) translateX(0);opacity:.9}
@@ -845,7 +845,7 @@ function viewDashboard() {
     issued.length + ' заказов · ' + db.contacts.length + ' клиентов</span></div></div>' +
     '<div class="group">Этапы заказов</div><div class="card funnel">' +
     '<div class="fcols">' + counts.map(x => '<div class="fcol" style="--c:' + STAGE_COLOR[x.key] + '">' +
-      '<div class="fcol-area"><div class="fbox" style="--h:' + Math.round(x.n/max*100) + '%"><span class="fnum">' + x.n + '</span></div></div>' +
+      '<div class="fcol-area"><div class="fbox" style="--h:' + Math.round(x.n/max*80) + '%"><span class="fnum">' + x.n + '</span></div></div>' +
       '<span>' + esc(x.label) + '</span></div>').join('') + '</div>' +
     counts.map(x => '<div class="frow"><span>' + esc(x.label) + '</span><div class="ftrack">' +
       '<div class="fbar" style="--c:' + STAGE_COLOR[x.key] + ';width:' + Math.round(x.n/max*100) +
