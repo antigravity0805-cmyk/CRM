@@ -108,22 +108,18 @@ h1{font-size:28px}
 .ftrack{background:var(--bg);border-radius:6px;height:12px;overflow:hidden}
 .funnel{display:grid;gap:10px;padding:20px 22px}
 .fbar{width:auto;max-width:none;height:100%;min-height:0;border-radius:6px}
-/* Desktop: 3D-looking columns; phones keep the horizontal rows */
-.fcols{display:none;gap:22px;align-items:stretch;justify-content:space-around;padding:8px 6px 0}
-.fcol{flex:1;display:flex;flex-direction:column;align-items:center;gap:10px;min-width:0;max-width:150px}
-.fcol b{font-variant-numeric:tabular-nums;font-size:16px}
-.fcol-area{height:220px;width:100%;display:flex;align-items:flex-end;justify-content:center}
-.fcyl{position:relative;width:min(78px,78%);min-height:6px;border-radius:16px 16px 10px 10px;
-  background:linear-gradient(90deg,color-mix(in srgb,var(--c) 62%,#000) 0%,var(--c) 38%,
-  color-mix(in srgb,var(--c) 78%,#fff) 56%,var(--c) 80%,color-mix(in srgb,var(--c) 62%,#000) 100%);
-  box-shadow:0 20px 28px -16px color-mix(in srgb,var(--c) 90%,transparent),inset -8px 0 12px rgba(0,0,0,.10);
-  transform-origin:bottom;animation:fcol-grow .8s cubic-bezier(.2,.8,.2,1) both}
-.fcyl::before{content:"";position:absolute;left:0;right:0;top:-9px;height:18px;border-radius:50%;
-  background:color-mix(in srgb,var(--c) 70%,#fff);box-shadow:inset 0 -2px 0 rgba(0,0,0,.06)}
-.fcol span{font-size:13px;color:var(--muted);text-align:center}
-@keyframes fcol-grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+/* Desktop: plain 3D blocks, value above each block, phones keep the rows */
+.fcols{display:none;gap:28px;align-items:stretch;justify-content:center;padding:12px 8px 0}
+.fcol{flex:1;display:flex;flex-direction:column;align-items:center;gap:14px;min-width:0;max-width:160px}
+.fcol-area{height:230px;width:100%;display:flex;align-items:flex-end;justify-content:center}
+.fbox{position:relative;width:min(68px,72%);height:var(--h);min-height:8px;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 72%,#000) 0%,var(--c) 58%,color-mix(in srgb,var(--c) 86%,#fff) 100%);box-shadow:0 14px 20px -12px color-mix(in srgb,var(--c) 80%,transparent);animation:fbox-rise .7s cubic-bezier(.2,.8,.2,1) both}
+.fbox::before{content:"";position:absolute;left:0;right:0;top:-11px;height:11px;background:color-mix(in srgb,var(--c) 78%,#fff);transform-origin:left bottom;transform:skewX(-40deg)}
+.fbox::after{content:"";position:absolute;top:0;bottom:0;right:0;width:11px;background:color-mix(in srgb,var(--c) 62%,#000);transform-origin:left;transform:skewY(-40deg) translateX(0);opacity:.9}
+.fnum{position:absolute;left:0;right:0;bottom:calc(100% + 16px);text-align:center;font-weight:700;font-size:16px;font-variant-numeric:tabular-nums}
+.fcol > span{font-size:13px;color:var(--muted);text-align:center}
+@keyframes fbox-rise{from{transform:translateY(18px);opacity:0}to{transform:none;opacity:1}}
 @media (min-width:761px){.fcols{display:flex}.frow{display:none}}
-@media (prefers-reduced-motion:reduce){.fcyl{animation:none}}
+@media (prefers-reduced-motion:reduce){.fbox{animation:none}}
 @media (max-width:760px){.hero{grid-template-columns:1fr}}
 @media (max-width:760px){
   body{grid-template-columns:minmax(0,1fr);padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
@@ -848,9 +844,9 @@ function viewDashboard() {
     money(issued.reduce((s,d) => s + Number(d.amount || 0),0)) + '</b><span class="muted">' +
     issued.length + ' заказов · ' + db.contacts.length + ' клиентов</span></div></div>' +
     '<div class="group">Этапы заказов</div><div class="card funnel">' +
-    '<div class="fcols">' + counts.map(x => '<div class="fcol" style="--c:' + STAGE_COLOR[x.key] + '"><b>' + x.n +
-      '</b><div class="fcol-area"><div class="fcyl" style="height:' + Math.round(x.n/max*100) + '%"></div></div><span>' +
-      esc(x.label) + '</span></div>').join('') + '</div>' +
+    '<div class="fcols">' + counts.map(x => '<div class="fcol" style="--c:' + STAGE_COLOR[x.key] + '">' +
+      '<div class="fcol-area"><div class="fbox" style="--h:' + Math.round(x.n/max*100) + '%"><span class="fnum">' + x.n + '</span></div></div>' +
+      '<span>' + esc(x.label) + '</span></div>').join('') + '</div>' +
     counts.map(x => '<div class="frow"><span>' + esc(x.label) + '</span><div class="ftrack">' +
       '<div class="fbar" style="--c:' + STAGE_COLOR[x.key] + ';width:' + Math.round(x.n/max*100) +
       '%"></div></div><b>' + x.n + '</b></div>').join('') + '</div>' +
