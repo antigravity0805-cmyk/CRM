@@ -787,13 +787,26 @@ document.addEventListener('visibilitychange', () => {
   if (session && document.visibilityState === 'visible') loadDashboardBookings();
 });
 
+document.addEventListener('click', async e => {
+  const btn = e.target.closest('[data-act="confirm-booking"]');
+  if (!btn) return;
+  btn.disabled = true;
+  try {
+    await sb('PATCH', 'bookings?id=eq.' + encodeURIComponent(btn.dataset.id), {status: 'confirmed'}, 'return=minimal');
+    await loadDashboardBookings();
+  } catch (err) {
+    btn.disabled = false;
+    alert('Не удалось подтвердить запись: ' + err.message);
+  }
+});
+
 function viewDashboard() {
   const today = bookingDay(new Date());
   const open = db.deals.filter(d => d.stage !== 'done');
   const issued = db.deals.filter(d => d.stage === 'done');
   const visits = [
     ...dashboardBookings.map(b => ({title:b.service_name, scheduledAt:b.starts_at,
-      clientName:b.client_name, vehicle:b.car, online:true})),
+      clientName:b.client_name, vehicle:b.car, online:true, id:b.id, status:b.status})),
     ...db.deals.map(d => ({...d, scheduledAt:d.scheduledAt || legacyOrderDate(d.title)?.iso || ''}))
       .filter(d => d.scheduledAt && bookingDay(d.scheduledAt) === today)
       .map(d => ({...d, clientName:contactName(d.contactId), online:false}))
@@ -804,7 +817,8 @@ function viewDashboard() {
   const max = Math.max(...counts.map(x => x.n), 1);
   const agenda = visits.slice(0,5).map(d => {
     const car = d.vehicle || db.contacts.find(c => c.id === d.contactId)?.company || '';
-    const action = d.online ? '<span class="tag">Онлайн</span>' :
+    const action = d.online ? (d.status === 'confirmed' ? '<span class="tag">Подтверждена</span>' :
+      '<button class="btn" data-act="confirm-booking" data-id="' + esc(d.id) + '">Подтвердить</button>') :
       '<button class="btn ghost" data-act="edit-deal" data-id="' + esc(d.id) + '">Открыть</button>';
     return '<div class="task"><span class="num">' + esc(bookingClock(d.scheduledAt)) +
       '</span><div style="flex:1;min-width:0"><b>' + esc(d.title) + '</b><div class="muted">' +
