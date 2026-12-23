@@ -1219,7 +1219,7 @@ function onAction(act, el) {
     case 'add-staff': return addStaffFromForm();
     case 'edit-task': return taskDialog(id);
     case 'login': return doLogin();
-    case 'logout': return logout();
+    case 'logout': return confirm('Выйти из CRM?') && logout();
     case 'close': return closeDlg();
     case 'save-contact': {
       const name = val('f-name');
