@@ -791,6 +791,7 @@ function bookingClock(value) {
   const p = bookingParts(value);
   return p ? p.hour + ':' + p.minute : '';
 }
+let pendingBookings = []; // requests not accepted yet, any date
 async function loadDashboardBookings(refreshView = true) {
   if (!session) return;
   const request = ++bookingRequest;
@@ -804,7 +805,10 @@ async function loadDashboardBookings(refreshView = true) {
       '&business=eq.' + encodeURIComponent(BOOKING_BUSINESS) +
       '&starts_at=gte.' + encodeURIComponent(from) + '&starts_at=lt.' + encodeURIComponent(to);
     const rows = await sb('GET', path);
+    const pend = await sb('GET', 'bookings?select=id,service_name,starts_at,client_name,car,status' +
+      '&business=eq.' + encodeURIComponent(BOOKING_BUSINESS) + '&status=eq.new&order=starts_at.asc');
     if (request !== bookingRequest) return;
+    pendingBookings = pend;
     dashboardBookings = rows.filter(r => bookingDay(r.starts_at) === today &&
       !['cancelled','canceled','отменена','отменён','отменен'].includes(String(r.status || '').toLowerCase()));
     bookingLoadState = 'ready';
@@ -834,6 +838,14 @@ document.addEventListener('click', async e => {
     alert('Не удалось подтвердить запись: ' + err.message);
   }
 });
+
+function pendingRow(b) {
+  const when = new Date(b.starts_at).toLocaleString('ru-RU', {timeZone: 'Asia/Almaty', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
+  return '<div class="task"><div style="flex:1;min-width:0"><span>' + esc(b.service_name) + '</span>' +
+    '<div class="muted" style="font-size:13px">' + esc(b.client_name) + (b.car ? ' · ' + esc(b.car) : '') + '</div></div>' +
+    '<span class="tag">' + esc(when) + '</span>' +
+    '<button class="btn" data-act="confirm-booking" data-id="' + esc(b.id) + '">Принять</button></div>';
+}
 
 function viewDashboard() {
   const today = bookingDay(new Date());
@@ -887,6 +899,8 @@ function viewDashboard() {
     counts.map(x => '<div class="frow"><span>' + esc(x.label) + '</span><div class="ftrack">' +
       '<div class="fbar" style="--c:' + STAGE_COLOR[x.key] + ';width:' + Math.round(x.n/max*100) +
       '%"></div></div><b>' + x.n + '</b></div>').join('') + '</div>' +
+    '<div class="group">Новые заявки · ' + pendingBookings.length + '</div><div class="card">' +
+    (pendingBookings.length ? pendingBookings.map(pendingRow).join('') : '<div class="empty">Новых заявок нет.</div>') + '</div>' +
     '<div class="group">Записи на сегодня · ' + visits.length + '</div><div class="card">' +
     (agenda || (bookingLoadState === 'loading' ? '<div class="empty">Загружаем записи…</div>' :
       bookingLoadState === 'error' ? '<div class="empty">Не удалось загрузить онлайн-записи.</div>' :
