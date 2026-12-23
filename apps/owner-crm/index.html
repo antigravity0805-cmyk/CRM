@@ -782,6 +782,17 @@ function render() {
 
 
 
+function currentMasterOf(dealId) {
+  const bk = assignedBookings.find(b => b.id === dealLinks[dealId]);
+  return bk ? bk.assigned_to : '';
+}
+async function setDealMaster(dealId, masterId) {
+  try {
+    await sb('POST', 'rpc/set_deal_master', {p_deal: dealId, p_master: masterId});
+    await loadStaffData();
+  } catch (err) { alert('Не удалось назначить мастера: ' + err.message); }
+}
+
 // ----- Staff (owner) and who serves which order -----
 let staffList = [], assignedBookings = [], dealLinks = {}; // dealLinks: deal id -> booking id
 const whenLabel = iso => new Date(iso).toLocaleString('ru-RU', {timeZone: BOOKING_ZONE, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
@@ -1164,11 +1175,12 @@ function dealDialog(id) {
   openDialog(`
     <h2>${id ? 'Сделка' : 'Новая сделка'}</h2>
     <label>Название<input id="f-title" value="${esc(legacy?.title || d.title)}" placeholder="Например, Замена масла"></label>
-    <label>Клиент${dd('f-contact', db.contacts.map(c => [c.id, c.name]), d.contactId)}</label>
+    <label>Клиент<input value="${esc(contactName(d.contactId))}" disabled><input type="hidden" id="f-contact" value="${esc(d.contactId || '')}"></label>
     <label>Автомобиль<input id="f-vehicle" value="${esc(d.vehicle || db.contacts.find(c => c.id === d.contactId)?.company || '')}" placeholder="Марка, модель, год, двигатель"></label>
     <label>Дата и время<input id="f-scheduled" type="datetime-local" value="${esc(orderLocal(d.scheduledAt || legacy?.iso))}"></label>
     ${legacy?.inferredYear ? '<small class="muted">Год определён по ближайшей дате. Проверьте его перед сохранением.</small>' : ''}
     <label>Сумма, ₸<input id="f-amount" type="number" min="0" value="${d.amount}"></label>
+    ${id && dealLinks[id] && myRole === 'owner' ? '<label>Мастер' + dd('f-master', [['', 'Не назначен']].concat(staffList.filter(x => x.role === 'master').map(x => [x.user_id, x.display_name])), currentMasterOf(id)) + '</label>' : ''}
     <label>Этап${dd('f-stage', STAGES, d.stage)}</label>
     <div class="row">
       ${id ? '<button class="btn danger" data-act="del-deal">Удалить</button>' : ''}
@@ -1229,6 +1241,8 @@ function onAction(act, el) {
       const title = val('f-title');
       if (!title) return;
       const data = {title, contactId: val('f-contact'), amount: Number(val('f-amount')) || 0, stage: val('f-stage'), vehicle: val('f-vehicle'), scheduledAt: val('f-scheduled') ? new Date(val('f-scheduled')).toISOString() : ''};
+      const newMaster = document.getElementById('f-master') ? val('f-master') : '';
+      if (id && newMaster && newMaster !== currentMasterOf(id)) setDealMaster(id, newMaster);
       if (id) Object.assign(db.deals.find(d => d.id === id), data);
       else db.deals.push({id: uid(), ...data});
       break;
