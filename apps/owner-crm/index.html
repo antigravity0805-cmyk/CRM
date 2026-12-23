@@ -848,7 +848,8 @@ function viewDashboard() {
       .map(d => ({...d, clientName:contactName(d.contactId), online:false}))
   ].sort((a,b) => new Date(a.scheduledAt) - new Date(b.scheduledAt));
   const tasks = db.tasks.filter(t => !t.done).sort((a,b) => (a.due || 'z').localeCompare(b.due || 'z'));
-  const due = tasks.filter(t => t.due && t.due <= today).length;
+  const dueTasks = tasks.filter(t => t.due && t.due <= today);
+  const due = dueTasks.length;
   const counts = STAGES.map(([key,label]) => ({key,label,n:db.deals.filter(d => d.stage === key).length}));
   const max = Math.max(...counts.map(x => x.n), 1);
   const donutTotal = counts.reduce((t,x) => t + x.n, 0);
@@ -892,7 +893,7 @@ function viewDashboard() {
       bookingLoadState === 'error' ? '<div class="empty">Не удалось загрузить онлайн-записи.</div>' :
       '<div class="empty">На сегодня записей нет.</div>')) + '</div>' +
     '<div class="group">Задачи' + (due ? ' · на сегодня и просрочено: ' + due : '') +
-    '</div><div class="card">' + (tasks.length ? tasks.slice(0,5).map(taskRow).join('') :
+    '</div><div class="card">' + (dueTasks.length ? dueTasks.slice(0,5).map(taskRow).join('') :
       '<div class="empty">Активных задач нет.</div>') + '</div>';
 }
 
@@ -955,11 +956,11 @@ function viewDealsDesktop() {
 function taskRow(t) {
   const late = !t.done && t.due && t.due < todayISO();
   return `<div class="task ${t.done ? 'done' : ''}">
-    <input type="checkbox" data-act="toggle-task" data-id="${t.id}" ${t.done ? 'checked' : ''} aria-label="Выполнено">
+    <input type="checkbox" data-act="toggle-task" data-id="${t.id}" ${t.done ? 'checked' : ''} ${myRole === 'master' ? 'disabled' : ''} aria-label="Выполнено">
     <div style="flex:1;min-width:0"><span>${esc(t.title)}</span>
       <div class="muted" style="font-size:13px">${esc(contactName(t.contactId))}</div></div>
     <span class="tag ${late ? 'late' : ''}">${late ? 'Просрочено · ' : ''}${fmtDate(t.due)}</span>
-    <button class="btn ghost" data-act="edit-task" data-id="${t.id}" style="padding:5px 10px">Изменить</button>
+    ${myRole === 'master' ? '' : '<button class="btn ghost" data-act="edit-task" data-id="' + t.id + '" style="padding:5px 10px">Изменить</button>'}
   </div>`;
 }
 
