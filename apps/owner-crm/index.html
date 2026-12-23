@@ -124,6 +124,10 @@ h1{font-size:28px}
 .dleg-row b{font-variant-numeric:tabular-nums;text-align:left}
 @media (min-width:761px){.fdonut{display:flex}.frow{display:none}}
 @media (prefers-reduced-motion:reduce){.darc{transition:none}}
+/* Master picker dialog */
+.master-pick{position:fixed;inset:0;background:rgba(14,27,44,.35);display:flex;align-items:center;justify-content:center;z-index:50}
+.master-pick-box{background:var(--panel);border-radius:16px;padding:20px;display:grid;gap:10px;min-width:260px;box-shadow:0 24px 48px -20px rgba(14,27,44,.4)}
+.master-pick-box h3{margin:0 0 4px;font-size:16px}
 /* Visual refresh */
 .card{box-shadow:0 1px 2px rgba(14,27,44,.04),0 10px 28px -16px rgba(14,27,44,.14)}
 .hero b{font-weight:700}
@@ -825,13 +829,39 @@ document.addEventListener('visibilitychange', () => {
   if (session && document.visibilityState === 'visible') loadDashboardBookings();
 });
 
+// Owner picks the master who will do the job; resolves to the master's user id or null
+function askMaster(masters) {
+  return new Promise(resolve => {
+    const wrap = document.createElement('div');
+    wrap.className = 'master-pick';
+    wrap.innerHTML = '<div class="master-pick-box"><h3>Кому поручить работу?</h3>' +
+      masters.map(m => '<button class="btn" data-uid="' + esc(m.user_id) + '">' + esc(m.display_name) + '</button>').join('') +
+      '<button class="btn ghost" data-uid="">Отмена</button></div>';
+    wrap.addEventListener('click', e => {
+      const b = e.target.closest('button[data-uid]');
+      if (!b) return;
+      wrap.remove();
+      resolve(b.dataset.uid || null);
+    });
+    document.body.appendChild(wrap);
+  });
+}
+
 document.addEventListener('click', async e => {
   const btn = e.target.closest('[data-act="confirm-booking"]');
   if (!btn) return;
   btn.disabled = true;
   try {
-    // the same server function for owner and master: takes the booking and moves its order to "Диагностика"
-    await sb('POST', 'rpc/accept_booking', {p_id: btn.dataset.id});
+    if (!myRole) await loadRole();
+    if (myRole === 'owner') {
+      const masters = await sb('GET', 'staff?select=user_id,display_name&role=eq.master&order=display_name.asc');
+      if (!masters.length) throw new Error('Пока нет ни одного мастера: добавьте его в staff');
+      const uid = await askMaster(masters);
+      if (!uid) { btn.disabled = false; return; }
+      await sb('POST', 'rpc/accept_booking', {p_id: btn.dataset.id, p_master: uid});
+    } else {
+      await sb('POST', 'rpc/accept_booking', {p_id: btn.dataset.id});
+    }
     await loadDashboardBookings();
   } catch (err) {
     btn.disabled = false;
