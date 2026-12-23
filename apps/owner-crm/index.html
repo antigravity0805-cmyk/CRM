@@ -591,10 +591,13 @@ const SESSION_KEY = 'crm-session';
 let session = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
 let myRole = null; // 'owner' | 'master' | null (not in staff)
 let roleChecked = false;
+let myUid = null, mustChangePassword = false;
 async function loadRole() {
   if (!session) return;
   const uid = JSON.parse(atob(session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub;
-  const rows = await sb('GET', 'staff?user_id=eq.' + uid + '&select=role');
+  myUid = uid;
+  const rows = await sb('GET', 'staff?user_id=eq.' + uid + '&select=role,must_change_password');
+  mustChangePassword = !!(rows[0] && rows[0].must_change_password);
   myRole = rows[0] ? rows[0].role : null;
 }
 let loginError = '';
@@ -775,7 +778,7 @@ function render() {
   if (!session) { roleChecked = false; app.innerHTML = viewLogin(); return; }
   setMe();
   document.querySelectorAll('.owner-only').forEach(b => { b.hidden = myRole !== 'owner'; });
-  if (!roleChecked) { roleChecked = true; loadRole().then(() => { render(); loadStaffData(); }).catch(() => {}); }
+  if (!roleChecked) { roleChecked = true; loadRole().then(() => { if (mustChangePassword) showPasswordChange(); render(); loadStaffData(); }).catch(() => {}); }
   const map = {dashboard: viewDashboard, contacts: viewContacts, deals: viewDeals, tasks: viewTasks, staff: viewStaff};
   app.innerHTML = map[view]();
 }
@@ -791,6 +794,41 @@ async function setDealMaster(dealId, masterId) {
     await sb('POST', 'rpc/set_deal_master', {p_deal: dealId, p_master: masterId});
     await loadStaffData();
   } catch (err) { alert('Не удалось назначить мастера: ' + err.message); }
+}
+// First login of a master: the one-time password from the owner must be replaced
+function showPasswordChange() {
+  const wrap = document.createElement('div');
+  wrap.className = 'master-pick';
+  wrap.innerHTML = '<div class="master-pick-box"><h3>Придумайте свой пароль</h3>' +
+    '<p class="muted" style="margin:0">Пароль, который дал владелец, был одноразовым. Введите новый.</p>' +
+    '<label>Введите пароль<input id="pw1" type="password" autocomplete="new-password"></label>' +
+    '<label>Введите пароль еще раз<input id="pw2" type="password" autocomplete="new-password"></label>' +
+    '<button class="btn" id="pw-save">Сохранить пароль</button></div>';
+  document.body.appendChild(wrap);
+  wrap.querySelector('#pw-save').addEventListener('click', async () => {
+    const a = wrap.querySelector('#pw1').value, b = wrap.querySelector('#pw2').value;
+    if (a.length < 6) return alert('Пароль не короче 6 символов');
+    if (a !== b) return alert('Пароли не совпадают');
+    try {
+      const res = await fetch(SB_URL + '/auth/v1/user', {
+        method: 'PUT',
+        headers: {apikey: SB_KEY, Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json'},
+        body: JSON.stringify({password: a})
+      });
+      if (!res.ok) throw new Error('не удалось сохранить пароль');
+      await sb('POST', 'rpc/finish_password_change');
+      mustChangePassword = false;
+      wrap.remove();
+      render();
+    } catch (err) { alert('Ошибка: ' + err.message); }
+  });
+}
+
+// Owner can move any order; a master only orders assigned to him
+function canMoveDeal(dealId) {
+  if (myRole === 'owner') return true;
+  const bk = assignedBookings.find(b => b.id === dealLinks[dealId]);
+  return !!bk && bk.assigned_to === myUid;
 }
 
 // ----- Staff (owner) and who serves which order -----
@@ -841,7 +879,7 @@ function viewStaff() {
     '<div class="card" style="display:grid;gap:10px;padding:16px">' +
     '<input id="st-name" placeholder="Имя (как будет в заказах)">' +
     '<input id="st-login" placeholder="Логин латиницей, например masha" autocapitalize="off" spellcheck="false">' +
-    '<input id="st-pass" type="password" placeholder="Пароль, не короче 6 символов">' +
+    '<input id="st-pass" type="password" placeholder="Одноразовый пароль, мастер сменит его при входе">' +
     '<button class="btn" data-act="add-staff" style="justify-self:start">Добавить мастера</button></div>' + rows;
 }
 async function addStaffFromForm() {
@@ -895,7 +933,7 @@ async function loadDashboardBookings(refreshView = true) {
   const from = new Date(center - 36 * 3600000).toISOString();
   const to = new Date(center + 36 * 3600000).toISOString();
   try {
-    const path = 'bookings?select=id,service_name,price,starts_at,client_name,car,status' +
+    const path = 'bookings?select=id,service_name,price,starts_at,client_name,car,status,assigned_to' +
       '&business=eq.' + encodeURIComponent(BOOKING_BUSINESS) +
       '&starts_at=gte.' + encodeURIComponent(from) + '&starts_at=lt.' + encodeURIComponent(to);
     const rows = await sb('GET', path);
@@ -973,7 +1011,7 @@ function viewDashboard() {
   const open = db.deals.filter(d => d.stage !== 'done');
   const issued = db.deals.filter(d => d.stage === 'done');
   const visits = [
-    ...dashboardBookings.map(b => ({title:b.service_name, scheduledAt:b.starts_at,
+    ...(myRole === 'master' ? dashboardBookings.filter(b => b.assigned_to === myUid) : dashboardBookings).map(b => ({title:b.service_name, scheduledAt:b.starts_at,
       clientName:b.client_name, vehicle:b.car, online:true, id:b.id, status:b.status})),
     ...db.deals.map(d => ({...d, scheduledAt:d.scheduledAt || legacyOrderDate(d.title)?.iso || ''}))
       .filter(d => d.scheduledAt && bookingDay(d.scheduledAt) === today)
@@ -1077,7 +1115,7 @@ function viewDealsDesktop() {
     const sum = items.reduce((s, d) => s + d.amount, 0);
     return `<div class="col" style="--c:${STAGE_COLOR[key]}" data-drop="${key}">
       <h3><span class="col-ic">${STAGE_ICON[key]}</span><span class="col-title">${label}</span> <span class="sum">${money(sum)}</span></h3>
-      ${items.map(d => `<div class="deal" draggable="true" data-deal="${d.id}" data-act="edit-deal" data-id="${d.id}">
+      ${items.map(d => `<div class="deal" draggable="${canMoveDeal(d.id) ? 'true' : 'false'}" data-deal="${d.id}" data-act="edit-deal" data-id="${d.id}">
         <b>${esc(d.title)}</b><div class="muted">${esc(contactName(d.contactId))}</div>${masterNameForDeal(d.id) ? '<div class="muted">Мастер: ' + esc(masterNameForDeal(d.id)) + '</div>' : ''}<div class="amt">${money(d.amount)}</div></div>`).join('') || `<div class="empty-stage">${STAGE_ICON[key]}<span>Пока пусто</span></div>`}
     </div>`;
   }).join('');
@@ -1213,13 +1251,13 @@ function onAction(act, el) {
   switch (act) {
     case 'new-contact': return contactDialog();
     case 'edit-contact': return contactDialog(id);
-    case 'new-deal': return dealDialog();
-    case 'edit-deal': return dealDialog(id);
+    case 'new-deal': return myRole === 'owner' ? dealDialog() : alert('Новые заказы создаёт владелец');
+    case 'edit-deal': return myRole === 'owner' ? dealDialog(id) : alert('Заказ меняет владелец. Этап можно поменять перетаскиванием, если заказ ваш.');
     case 'new-task': return taskDialog();
     case 'add-staff': return addStaffFromForm();
     case 'edit-task': return taskDialog(id);
     case 'login': return doLogin();
-    case 'logout': return logout();
+    case 'logout': return confirm('Выйти из CRM?') && logout();
     case 'close': return closeDlg();
     case 'save-contact': {
       const name = val('f-name');
@@ -1351,7 +1389,14 @@ document.addEventListener('drop', e => {
   if (col && dragId) {
     e.preventDefault();
     const d = db.deals.find(x => x.id === dragId);
-    if (d && d.stage !== col.dataset.drop) { d.stage = col.dataset.drop; save(); }
+    if (d && d.stage !== col.dataset.drop) {
+      if (myRole === 'owner') { d.stage = col.dataset.drop; save(); }
+      else {
+        sb('POST', 'rpc/set_deal_stage', {p_deal: d.id, p_stage: col.dataset.drop})
+          .then(() => loadRemote())
+          .catch(() => alert('Этот заказ не ваш: менять его этап может владелец или назначенный мастер'));
+      }
+    }
   }
   dragId = null;
   render();
