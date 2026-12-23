@@ -923,7 +923,7 @@ async function loadDashboardBookings(refreshView = true) {
   const from = new Date(center - 36 * 3600000).toISOString();
   const to = new Date(center + 36 * 3600000).toISOString();
   try {
-    const path = 'bookings?select=id,service_name,price,starts_at,client_name,car,status' +
+    const path = 'bookings?select=id,service_name,price,starts_at,client_name,car,status,assigned_to' +
       '&business=eq.' + encodeURIComponent(BOOKING_BUSINESS) +
       '&starts_at=gte.' + encodeURIComponent(from) + '&starts_at=lt.' + encodeURIComponent(to);
     const rows = await sb('GET', path);
@@ -1001,7 +1001,7 @@ function viewDashboard() {
   const open = db.deals.filter(d => d.stage !== 'done');
   const issued = db.deals.filter(d => d.stage === 'done');
   const visits = [
-    ...dashboardBookings.map(b => ({title:b.service_name, scheduledAt:b.starts_at,
+    ...(myRole === 'master' ? dashboardBookings.filter(b => b.assigned_to === myUid) : dashboardBookings).map(b => ({title:b.service_name, scheduledAt:b.starts_at,
       clientName:b.client_name, vehicle:b.car, online:true, id:b.id, status:b.status})),
     ...db.deals.map(d => ({...d, scheduledAt:d.scheduledAt || legacyOrderDate(d.title)?.iso || ''}))
       .filter(d => d.scheduledAt && bookingDay(d.scheduledAt) === today)
