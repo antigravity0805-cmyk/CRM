@@ -673,7 +673,8 @@ function persist() {
 // Sends local changes to the server. Returns true only if everything was sent.
 async function saveRemote() {
   if (!session) return false;
-  if (myRole === 'master') return true; // masters only read these tables
+  if (!myRole) { try { await loadRole(); } catch (e) {} } // role may still be loading at startup
+  if (myRole !== 'owner') return true; // only the owner writes these tables; masters only read them
   setSync('saving');
   const cur = snapshot();
   let ok = true;
