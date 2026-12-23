@@ -128,6 +128,8 @@ h1{font-size:28px}
 .master-pick{position:fixed;inset:0;background:rgba(14,27,44,.35);display:flex;align-items:center;justify-content:center;z-index:50}
 .master-pick-box{background:var(--panel);border-radius:16px;padding:20px;display:grid;gap:10px;min-width:260px;box-shadow:0 24px 48px -20px rgba(14,27,44,.4)}
 .master-pick-box h3{margin:0 0 4px;font-size:16px}
+/* Owner-only menu items */
+.owner-only[hidden]{display:none}
 /* Visual refresh */
 .card{box-shadow:0 1px 2px rgba(14,27,44,.04),0 10px 28px -16px rgba(14,27,44,.14)}
 .hero b{font-weight:700}
@@ -510,6 +512,7 @@ body.crm-menu-reveal > aside, body.crm-menu-reveal > .tabbar {
   <button class="nav" data-go="contacts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Контакты</button>
   <button class="nav" data-go="deals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 12h6M9 16h4"/></svg>Заказы</button>
   <button class="nav" data-go="tasks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12l3 3 5-6"/></svg>Задачи</button>
+  <button class="nav owner-only" data-go="staff" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 12 0v1"/><path d="M17 11h4M19 9v4"/></svg>Сотрудники</button>
   <div class="me" style="margin-top:auto"><span class="av" id="me-av">?</span><div style="min-width:0"><b id="me-mail">—</b><div class="sync-text"></div></div></div>
   <button class="nav" data-act="logout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Выйти</button>
 </aside>
@@ -520,6 +523,7 @@ body.crm-menu-reveal > aside, body.crm-menu-reveal > .tabbar {
   <button class="nav" data-go="contacts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Клиенты</span></button>
   <button class="nav" data-go="deals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 12h6M9 16h4"/></svg><span>Заказы</span></button>
   <button class="nav" data-go="tasks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12l3 3 5-6"/></svg><span>Задачи</span></button>
+  <button class="nav owner-only" data-go="staff" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 12 0v1"/><path d="M17 11h4M19 9v4"/></svg>Сотрудники</button>
   <button class="nav" data-act="logout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span>Выйти</span></button>
 </nav>
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
@@ -586,6 +590,7 @@ function snapshot() {
 const SESSION_KEY = 'crm-session';
 let session = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
 let myRole = null; // 'owner' | 'master' | null (not in staff)
+let roleChecked = false;
 async function loadRole() {
   if (!session) return;
   const uid = JSON.parse(atob(session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub;
@@ -699,6 +704,7 @@ async function saveRemote() {
 async function loadRemote() {
   if (!session) return;
   if (!myRole) await loadRole();
+  loadStaffData();
   await loadDashboardBookings();
   try {
     if (!(await saveRemote())) return;
@@ -766,13 +772,86 @@ function viewLogin() {
 function render() {
   document.querySelectorAll('.nav').forEach(b => b.setAttribute('aria-current', b.dataset.go === view ? 'page' : 'false'));
   const app = document.getElementById('app');
-  if (!session) { app.innerHTML = viewLogin(); return; }
+  if (!session) { roleChecked = false; app.innerHTML = viewLogin(); return; }
   setMe();
-  const map = {dashboard: viewDashboard, contacts: viewContacts, deals: viewDeals, tasks: viewTasks};
+  document.querySelectorAll('.owner-only').forEach(b => { b.hidden = myRole !== 'owner'; });
+  if (!roleChecked) { roleChecked = true; loadRole().then(() => { render(); loadStaffData(); }).catch(() => {}); }
+  const map = {dashboard: viewDashboard, contacts: viewContacts, deals: viewDeals, tasks: viewTasks, staff: viewStaff};
   app.innerHTML = map[view]();
 }
 
 
+
+// ----- Staff (owner) and who serves which order -----
+let staffList = [], assignedBookings = [], dealLinks = {}; // dealLinks: deal id -> booking id
+const whenLabel = iso => new Date(iso).toLocaleString('ru-RU', {timeZone: BOOKING_ZONE, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
+async function loadStaffData() {
+  if (!session) return;
+  try {
+    const [st, bk, dl] = await Promise.all([
+      sb('GET', 'staff?select=user_id,role,display_name&order=display_name.asc'),
+      sb('GET', 'bookings?select=id,service_name,starts_at,client_name,car,status,assigned_to&business=eq.' +
+        encodeURIComponent(BOOKING_BUSINESS) + '&assigned_to=not.is.null&order=starts_at.asc'),
+      sb('GET', 'deals?select=id,booking_id&booking_id=not.is.null')
+    ]);
+    staffList = st;
+    assignedBookings = bk;
+    dealLinks = {};
+    dl.forEach(d => { dealLinks[d.id] = d.booking_id; });
+    if (view === 'deals' || view === 'staff') render();
+  } catch (e) { console.error('staff load failed', e); }
+}
+function masterNameForDeal(dealId) {
+  const bk = assignedBookings.find(b => b.id === dealLinks[dealId]);
+  const s = bk && staffList.find(x => x.user_id === bk.assigned_to);
+  return s ? s.display_name : '';
+}
+function stageNameOfDeal(dealId) {
+  const d = db.deals.find(x => x.id === dealId);
+  const st = STAGES.find(x => x[0] === (d && d.stage));
+  return st ? st[1] : 'Заявка';
+}
+function viewStaff() {
+  if (myRole !== 'owner') return '<header class="top"><h1>Сотрудники</h1></header><div class="card"><div class="empty">Раздел доступен владельцу.</div></div>';
+  const rows = staffList.map(s => {
+    const mine = assignedBookings.filter(b => b.assigned_to === s.user_id);
+    const items = mine.length ? mine.map(b => {
+      const dealId = Object.keys(dealLinks).find(k => dealLinks[k] === b.id);
+      return '<div class="task"><div style="flex:1;min-width:0"><span>' + esc(b.service_name) + '</span>' +
+        '<div class="muted" style="font-size:13px">' + esc(b.client_name) + (b.car ? ' · ' + esc(b.car) : '') + '</div></div>' +
+        '<span class="tag">' + esc(whenLabel(b.starts_at)) + '</span>' +
+        '<span class="tag">' + esc(dealId ? stageNameOfDeal(dealId) : 'Заявка') + '</span></div>';
+    }).join('') : '<div class="empty">Заказов нет</div>';
+    return '<div class="group">' + esc(s.display_name) + ' · ' + (s.role === 'owner' ? 'владелец' : 'мастер') +
+      ' · заказов: ' + mine.length + '</div><div class="card">' + items + '</div>';
+  }).join('');
+  return '<header class="top"><h1>Сотрудники</h1></header>' +
+    '<div class="group">Добавить мастера</div>' +
+    '<div class="card" style="display:grid;gap:10px;padding:16px">' +
+    '<input id="st-name" placeholder="Имя (как будет в заказах)">' +
+    '<input id="st-login" placeholder="Логин латиницей, например masha" autocapitalize="off" spellcheck="false">' +
+    '<input id="st-pass" type="password" placeholder="Пароль, не короче 6 символов">' +
+    '<button class="btn" data-act="add-staff" style="justify-self:start">Добавить мастера</button></div>' + rows;
+}
+async function addStaffFromForm() {
+  const name = document.getElementById('st-name').value.trim();
+  const login = document.getElementById('st-login').value.trim();
+  const password = document.getElementById('st-pass').value;
+  try {
+    const res = await fetch(SB_URL + '/functions/v1/create-staff', {
+      method: 'POST',
+      headers: {apikey: SB_KEY, Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json'},
+      body: JSON.stringify({name, login, password})
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(j.error || 'ошибка ' + res.status);
+    alert('Мастер добавлен. Логин для входа: ' + login.toLowerCase());
+    await loadStaffData();
+    render();
+  } catch (err) {
+    alert('Не удалось добавить мастера: ' + err.message);
+  }
+}
 
 // Online bookings are separate from manually created deals.
 const BOOKING_ZONE = 'Asia/Almaty';
@@ -813,6 +892,7 @@ async function loadDashboardBookings(refreshView = true) {
       '&business=eq.' + encodeURIComponent(BOOKING_BUSINESS) + '&status=eq.new&order=starts_at.asc');
     if (request !== bookingRequest) return;
     pendingBookings = pend;
+    loadStaffData();
     dashboardBookings = rows.filter(r => bookingDay(r.starts_at) === today &&
       !['cancelled','canceled','отменена','отменён','отменен'].includes(String(r.status || '').toLowerCase()));
     bookingLoadState = 'ready';
@@ -987,7 +1067,7 @@ function viewDealsDesktop() {
     return `<div class="col" style="--c:${STAGE_COLOR[key]}" data-drop="${key}">
       <h3><span class="col-ic">${STAGE_ICON[key]}</span><span class="col-title">${label}</span> <span class="sum">${money(sum)}</span></h3>
       ${items.map(d => `<div class="deal" draggable="true" data-deal="${d.id}" data-act="edit-deal" data-id="${d.id}">
-        <b>${esc(d.title)}</b><div class="muted">${esc(contactName(d.contactId))}</div><div class="amt">${money(d.amount)}</div></div>`).join('') || `<div class="empty-stage">${STAGE_ICON[key]}<span>Пока пусто</span></div>`}
+        <b>${esc(d.title)}</b><div class="muted">${esc(contactName(d.contactId))}</div>${masterNameForDeal(d.id) ? '<div class="muted">Мастер: ' + esc(masterNameForDeal(d.id)) + '</div>' : ''}<div class="amt">${money(d.amount)}</div></div>`).join('') || `<div class="empty-stage">${STAGE_ICON[key]}<span>Пока пусто</span></div>`}
     </div>`;
   }).join('');
   return `
@@ -1124,6 +1204,7 @@ function onAction(act, el) {
     case 'new-deal': return dealDialog();
     case 'edit-deal': return dealDialog(id);
     case 'new-task': return taskDialog();
+    case 'add-staff': return addStaffFromForm();
     case 'edit-task': return taskDialog(id);
     case 'login': return doLogin();
     case 'logout': return logout();
