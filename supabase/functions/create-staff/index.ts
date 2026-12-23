@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
   if (error) return json({ error: error.message }, 400);
 
   const { error: insErr } = await admin.from("staff").insert({
-    user_id: created.user.id, role: "master", display_name: String(name).trim(),
+    user_id: created.user.id, role: "master", display_name: String(name).trim(), must_change_password: true,
   });
   if (insErr) return json({ error: insErr.message }, 400);
 
