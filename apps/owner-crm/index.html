@@ -826,9 +826,8 @@ document.addEventListener('click', async e => {
   if (!btn) return;
   btn.disabled = true;
   try {
-    if (!myRole) await loadRole();
-    if (myRole === 'master') await sb('POST', 'rpc/accept_booking', {p_id: btn.dataset.id});
-    else await sb('PATCH', 'bookings?id=eq.' + encodeURIComponent(btn.dataset.id), {status: 'confirmed'}, 'return=minimal');
+    // the same server function for owner and master: takes the booking and moves its order to "Диагностика"
+    await sb('POST', 'rpc/accept_booking', {p_id: btn.dataset.id});
     await loadDashboardBookings();
   } catch (err) {
     btn.disabled = false;
