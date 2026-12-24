@@ -1164,7 +1164,8 @@ function viewDeals() {
       esc(d.id) + '"><span class="tag">' + esc(label) + '</span><b>' + esc(d.title) +
       '</b><div class="muted">' + esc(contactName(d.contactId)) + '</div><div class="muted">' +
       esc(car || 'Автомобиль не указан') + '</div><div class="muted">' + esc(orderTime(d.scheduledAt)) +
-      '</div><div class="amt">' + money(d.amount) + '</div></div>';
+      '</div><div class="amt">' + money(d.amount) + '</div>' +
+      (d.stage === 'new' && dealLinks[d.id] ? '<button class="btn" data-act="confirm-booking" data-id="' + esc(dealLinks[d.id]) + '" style="margin-top:8px;width:100%">Принять</button>' : '') + '</div>';
   }).join('');
   return '<header class="top"><h1>Заказы</h1><button class="btn" data-act="new-deal">Новая сделка</button></header>' +
     '<div class="toolbar"><select class="search" aria-label="Этап заказов" data-order-filter>' + tabs + '</select></div>' +
