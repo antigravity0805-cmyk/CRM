@@ -1111,8 +1111,6 @@ function viewDashboard() {
     counts.map(x => '<div class="frow"><span>' + esc(x.label) + '</span><div class="ftrack">' +
       '<div class="fbar" style="--c:' + STAGE_COLOR[x.key] + ';width:' + Math.round(x.n/max*100) +
       '%"></div></div><b>' + x.n + '</b></div>').join('') + '</div>' +
-    '<div class="group">Новые заявки · ' + pendingBookings.length + '</div><div class="card">' +
-    (pendingBookings.length ? pendingBookings.map(pendingRow).join('') : '<div class="empty">Новых заявок нет.</div>') + '</div>' +
     '<div class="group">Записи на сегодня · ' + visits.length + '</div><div class="card">' +
     (agenda || (bookingLoadState === 'loading' ? '<div class="empty">Загружаем записи…</div>' :
       bookingLoadState === 'error' ? '<div class="empty">Не удалось загрузить онлайн-записи.</div>' :
@@ -1169,7 +1167,7 @@ function viewDealsDesktop() {
     return `<div class="col" style="--c:${STAGE_COLOR[key]}" data-drop="${key}">
       <h3><span class="col-ic">${STAGE_ICON[key]}</span><span class="col-title">${label}</span> <span class="sum">${money(sum)}</span></h3>
       ${items.map(d => `<div class="deal" draggable="${canMoveDeal(d.id) ? 'true' : 'false'}" data-deal="${d.id}" data-act="edit-deal" data-id="${d.id}">
-        <b>${esc(d.title)}</b><div class="muted">${esc(contactName(d.contactId))}</div>${masterNameForDeal(d.id) ? '<div class="muted">Мастер: ' + esc(masterNameForDeal(d.id)) + '</div>' : ''}<div class="amt">${money(d.amount)}</div></div>`).join('') || `<div class="empty-stage">${STAGE_ICON[key]}<span>Пока пусто</span></div>`}
+        <b>${esc(d.title)}</b><div class="muted">${esc(contactName(d.contactId))}</div>${masterNameForDeal(d.id) ? '<div class="muted">Мастер: ' + esc(masterNameForDeal(d.id)) + '</div>' : ''}<div class="amt">${money(d.amount)}</div>${d.stage === 'new' && dealLinks[d.id] ? '<button class="btn" data-act="confirm-booking" data-id="' + esc(dealLinks[d.id]) + '" style="margin-top:8px;width:100%">Принять</button>' : ''}</div>`).join('') || `<div class="empty-stage">${STAGE_ICON[key]}<span>Пока пусто</span></div>`}
     </div>`;
   }).join('');
   return `
