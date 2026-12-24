@@ -124,10 +124,21 @@ h1{font-size:28px}
 .dleg-row b{font-variant-numeric:tabular-nums;text-align:left}
 @media (min-width:761px){.fdonut{display:flex}.frow{display:none}}
 @media (prefers-reduced-motion:reduce){.darc{transition:none}}
-/* Master picker dialog */
-.master-pick{position:fixed;inset:0;background:rgba(14,27,44,.35);display:flex;align-items:center;justify-content:center;z-index:50}
-.master-pick-box{background:var(--panel);border-radius:16px;padding:20px;display:grid;gap:10px;min-width:260px;box-shadow:0 24px 48px -20px rgba(14,27,44,.4)}
-.master-pick-box h3{margin:0 0 4px;font-size:16px}
+/* Dialogs: green style, fade in and out (alerts, confirmations, master picker, password change) */
+.master-pick{position:fixed;inset:0;background:rgba(14,27,44,.32);display:flex;align-items:center;justify-content:center;z-index:50;animation:ui-fade-in .22s ease both}
+.master-pick.ui-out{animation:ui-fade-out .2s ease both}
+.master-pick-box{background:linear-gradient(180deg,#F0FDF4 0%,#FFFFFF 62%);border:1px solid #BBF7D0;border-radius:18px;padding:22px 22px 20px;display:grid;gap:10px;min-width:280px;max-width:420px;box-shadow:0 24px 48px -20px rgba(22,101,52,.35);animation:ui-pop-in .26s cubic-bezier(.2,.8,.2,1) both}
+.master-pick-box h3{margin:0 0 4px;font-size:17px;color:#14532D}
+.master-pick-box input{border:1px solid #BBF7D0;border-radius:10px;padding:9px 12px;font:inherit;background:#fff;color:#0E1B2C}
+.master-pick-box input:focus{outline:none;border-color:#16A34A;box-shadow:0 0 0 3px rgba(22,163,74,.15)}
+.master-pick-box .btn{background:#16A34A;color:#fff;border-color:#16A34A}
+.master-pick-box .btn:hover{background:#15803D;border-color:#15803D}
+.master-pick-box .btn.ghost{background:#fff;color:#166534;border-color:#BBF7D0}
+.master-pick-box .btn.ghost:hover{background:#F0FDF4}
+@keyframes ui-fade-in{from{opacity:0}to{opacity:1}}
+@keyframes ui-fade-out{from{opacity:1}to{opacity:0}}
+@keyframes ui-pop-in{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.master-pick,.master-pick-box{animation:none}}
 /* Owner-only menu items */
 .owner-only[hidden]{display:none}
 /* Visual refresh */
@@ -793,7 +804,7 @@ async function setDealMaster(dealId, masterId) {
   try {
     await sb('POST', 'rpc/set_deal_master', {p_deal: dealId, p_master: masterId});
     await loadStaffData();
-  } catch (err) { alert('Не удалось назначить мастера: ' + err.message); }
+  } catch (err) { uiAlert('Не удалось назначить мастера: ' + err.message); }
 }
 // First login of a master: the one-time password from the owner must be replaced
 function showPasswordChange() {
@@ -807,8 +818,8 @@ function showPasswordChange() {
   document.body.appendChild(wrap);
   wrap.querySelector('#pw-save').addEventListener('click', async () => {
     const a = wrap.querySelector('#pw1').value, b = wrap.querySelector('#pw2').value;
-    if (a.length < 6) return alert('Пароль не короче 6 символов');
-    if (a !== b) return alert('Пароли не совпадают');
+    if (a.length < 6) return uiAlert('Пароль не короче 6 символов');
+    if (a !== b) return uiAlert('Пароли не совпадают');
     try {
       const res = await fetch(SB_URL + '/auth/v1/user', {
         method: 'PUT',
@@ -818,9 +829,9 @@ function showPasswordChange() {
       if (!res.ok) throw new Error('не удалось сохранить пароль');
       await sb('POST', 'rpc/finish_password_change');
       mustChangePassword = false;
-      wrap.remove();
+      fadeOut(wrap);
       render();
-    } catch (err) { alert('Ошибка: ' + err.message); }
+    } catch (err) { uiAlert('Ошибка: ' + err.message); }
   });
 }
 
@@ -894,11 +905,11 @@ async function addStaffFromForm() {
     });
     const j = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(j.error || 'ошибка ' + res.status);
-    alert('Мастер добавлен. Логин для входа: ' + login.toLowerCase());
+    uiAlert('Мастер добавлен. Логин для входа: ' + login.toLowerCase());
     await loadStaffData();
     render();
   } catch (err) {
-    alert('Не удалось добавить мастера: ' + err.message);
+    uiAlert('Не удалось добавить мастера: ' + err.message);
   }
 }
 
@@ -958,6 +969,29 @@ document.addEventListener('visibilitychange', () => {
   if (session && document.visibilityState === 'visible') loadDashboardBookings();
 });
 
+// Message window in the CRM style; resolves to true when the button is pressed
+function uiDialog({title, text = '', okText = 'ОК', cancelText = ''}) {
+  return new Promise(resolve => {
+    const wrap = document.createElement('div');
+    wrap.className = 'master-pick';
+    wrap.innerHTML = '<div class="master-pick-box"><h3>' + esc(title) + '</h3>' +
+      (text ? '<div class="muted" style="font-size:14px;line-height:1.45">' + esc(text) + '</div>' : '') +
+      '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:8px">' +
+      (cancelText ? '<button class="btn ghost" data-ok="0">' + esc(cancelText) + '</button>' : '') +
+      '<button class="btn" data-ok="1">' + esc(okText) + '</button></div></div>';
+    wrap.addEventListener('click', e => {
+      const b = e.target.closest('button[data-ok]');
+      if (!b) return;
+      fadeOut(wrap);
+      resolve(b.dataset.ok === '1');
+    });
+    document.body.appendChild(wrap);
+  });
+}
+function uiAlert(text, title = 'Внимание') { return uiDialog({title, text}); }
+// plays the fade-out animation, then removes the window
+function fadeOut(el) { el.classList.add('ui-out'); setTimeout(() => el.remove(), 220); }
+
 // Styled yes/no dialog; resolves to true when the user presses the confirm button
 function askConfirm(title, okText) {
   return new Promise(resolve => {
@@ -970,7 +1004,7 @@ function askConfirm(title, okText) {
     wrap.addEventListener('click', e => {
       const b = e.target.closest('button[data-ok]');
       if (!b) return;
-      wrap.remove();
+      fadeOut(wrap);
       resolve(b.dataset.ok === '1');
     });
     document.body.appendChild(wrap);
@@ -988,7 +1022,7 @@ function askMaster(masters) {
     wrap.addEventListener('click', e => {
       const b = e.target.closest('button[data-uid]');
       if (!b) return;
-      wrap.remove();
+      fadeOut(wrap);
       resolve(b.dataset.uid || null);
     });
     document.body.appendChild(wrap);
@@ -1013,7 +1047,7 @@ document.addEventListener('click', async e => {
     await loadDashboardBookings();
   } catch (err) {
     btn.disabled = false;
-    alert('Не удалось подтвердить запись: ' + err.message);
+    uiAlert('Не удалось подтвердить запись: ' + err.message);
   }
 });
 
@@ -1270,8 +1304,8 @@ function onAction(act, el) {
   switch (act) {
     case 'new-contact': return contactDialog();
     case 'edit-contact': return contactDialog(id);
-    case 'new-deal': return myRole === 'owner' ? dealDialog() : alert('Новые заказы создаёт владелец');
-    case 'edit-deal': return myRole === 'owner' ? dealDialog(id) : alert('Заказ меняет владелец. Этап можно поменять перетаскиванием, если заказ ваш.');
+    case 'new-deal': return myRole === 'owner' ? dealDialog() : uiAlert('Новые заказы создаёт владелец');
+    case 'edit-deal': return myRole === 'owner' ? dealDialog(id) : uiAlert('Заказ меняет владелец. Этап можно поменять перетаскиванием, если заказ ваш.');
     case 'new-task': return taskDialog();
     case 'add-staff': return addStaffFromForm();
     case 'edit-task': return taskDialog(id);
@@ -1413,7 +1447,7 @@ document.addEventListener('drop', e => {
       else {
         sb('POST', 'rpc/set_deal_stage', {p_deal: d.id, p_stage: col.dataset.drop})
           .then(() => loadRemote())
-          .catch(() => alert('Этот заказ не ваш: менять его этап может владелец или назначенный мастер'));
+          .catch(() => uiAlert('Этот заказ не ваш: менять его этап может владелец или назначенный мастер'));
       }
     }
   }
