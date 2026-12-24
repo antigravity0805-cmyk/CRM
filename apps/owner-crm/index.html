@@ -602,6 +602,7 @@ const SESSION_KEY = 'crm-session';
 let session = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
 let myRole = null; // 'owner' | 'master' | null (not in staff)
 let roleChecked = false;
+let noAccess = false; // signed in, but not in the staff list
 let myUid = null, mustChangePassword = false;
 async function loadRole() {
   if (!session) return;
@@ -610,6 +611,7 @@ async function loadRole() {
   const rows = await sb('GET', 'staff?user_id=eq.' + uid + '&select=role,must_change_password');
   mustChangePassword = !!(rows[0] && rows[0].must_change_password);
   myRole = rows[0] ? rows[0].role : null;
+  noAccess = !rows[0];
 }
 let loginError = '';
 
@@ -666,7 +668,7 @@ async function sb(method, path, body, prefer, retry = true) {
   return method === 'GET' ? res.json() : null;
 }
 
-const SYNC_TEXT = {saving: 'Сохраняем…', ok: 'Всё сохранено', error: 'Нет связи: изменения сохранены на этом устройстве и отправятся позже'};
+const SYNC_TEXT = {saving: 'Сохраняем…', ok: 'Всё сохранено', error: 'Нет связи: изменения сохранены на этом устройстве и отправятся позже', noaccess: 'Нет доступа: обратитесь к владельцу'};
 function setSync(s) {
   document.querySelectorAll('.sync-text').forEach(el => { el.textContent = SYNC_TEXT[s] || ''; });
 }
@@ -718,6 +720,7 @@ async function saveRemote() {
 async function loadRemote() {
   if (!session) return;
   if (!myRole) await loadRole();
+  if (noAccess) { setSync('noaccess'); return; }
   loadStaffData();
   await loadDashboardBookings();
   try {
