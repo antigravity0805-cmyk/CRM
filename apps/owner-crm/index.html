@@ -146,6 +146,24 @@ h1{font-size:28px}
 .pw-eye svg{width:18px;height:18px}
 .pw-eye:hover{background:#F0FDF4;color:#166534}
 .pw-eye.on{color:#16A34A}
+/* Mobile orders: stage chips and cards */
+.stage-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 12px;scrollbar-width:none}
+.stage-chips::-webkit-scrollbar{display:none}
+.stage-chip{flex:0 0 auto;display:inline-flex;align-items:center;gap:8px;border:1px solid #E2E8F0;background:#fff;border-radius:999px;padding:8px 12px;font:inherit;font-size:14px;color:#334155;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
+.stage-chip[style]::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.stage-chip b{font-variant-numeric:tabular-nums;background:#F1F5F9;border-radius:999px;padding:1px 8px;font-size:12px;color:#475569}
+.stage-chip.on{background:#0E1B2C;border-color:#0E1B2C;color:#fff}
+.stage-chip.on b{background:rgba(255,255,255,.18);color:#fff}
+.m-deal{position:relative;background:#fff;border:1px solid #E2E8F0;border-radius:16px;padding:14px 14px 14px 18px;margin-bottom:10px;box-shadow:0 1px 2px rgba(14,27,44,.04),0 8px 20px -14px rgba(14,27,44,.18);overflow:hidden;cursor:pointer}
+.m-deal::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c)}
+.m-deal-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.m-stage{font-size:12px;font-weight:600;color:var(--c);text-transform:uppercase;letter-spacing:.04em}
+.m-amt{font-weight:700;font-variant-numeric:tabular-nums;color:#0E1B2C}
+.m-title{font-weight:700;font-size:16px;color:#0E1B2C;margin-bottom:4px}
+.m-meta{font-size:13px;color:#64748B;line-height:1.45}
+.m-meta b{color:#166534;font-weight:600}
+.m-accept{width:100%;margin-top:10px;background:#16A34A;border-color:#16A34A;color:#fff}
+.m-accept:hover{background:#15803D;border-color:#15803D}
 /* Owner-only menu items */
 .owner-only[hidden]{display:none}
 /* Visual refresh */
@@ -1002,6 +1020,14 @@ function uiAlert(text, title = 'Внимание') { return uiDialog({title, tex
 // plays the fade-out animation, then removes the window
 function fadeOut(el) { el.classList.add('ui-out'); setTimeout(() => el.remove(), 220); }
 
+// Mobile orders: the stage chips
+document.addEventListener('click', e => {
+  const chip = e.target.closest('[data-stage-chip]');
+  if (!chip) return;
+  selectedOrderStage = chip.dataset.stageChip;
+  render();
+});
+
 // Styled yes/no dialog; resolves to true when the user presses the confirm button
 function askConfirm(title, okText) {
   return new Promise(resolve => {
@@ -1152,23 +1178,27 @@ function viewContacts() {
 let selectedOrderStage = 'all';
 function viewDeals() {
   if (!matchMedia('(max-width:760px)').matches) return viewDealsDesktop();
-  const tabs = [['all','Все'], ...STAGES].map(([key,label]) =>
-    '<option value="' + key + '"' + (selectedOrderStage === key ? ' selected' : '') + '>' +
-    esc(label) + ' · ' + db.deals.filter(d => key === 'all' || d.stage === key).length + '</option>'
+  const all = [['all', 'Все', db.deals.length], ...STAGES.map(([k, l]) => [k, l, db.deals.filter(d => d.stage === k).length])];
+  const chips = all.map(([k, l, n]) =>
+    '<button class="stage-chip' + (selectedOrderStage === k ? ' on' : '') + '" data-stage-chip="' + k + '"' +
+    (k !== 'all' ? ' style="--c:' + STAGE_COLOR[k] + '"' : '') + '>' + esc(l) + '<b>' + n + '</b></button>'
   ).join('');
   const items = db.deals.filter(d => selectedOrderStage === 'all' || d.stage === selectedOrderStage);
   const cards = items.map(d => {
     const label = STAGES.find(([k]) => k === d.stage)?.[1] || '';
-    const car = d.vehicle || db.contacts.find(c => c.id === d.contactId)?.company || '';
-    return '<div class="card deal" style="margin-bottom:10px;cursor:pointer" data-act="edit-deal" data-id="' +
-      esc(d.id) + '"><span class="tag">' + esc(label) + '</span><b>' + esc(d.title) +
-      '</b><div class="muted">' + esc(contactName(d.contactId)) + '</div><div class="muted">' +
-      esc(car || 'Автомобиль не указан') + '</div><div class="muted">' + esc(orderTime(d.scheduledAt)) +
-      '</div><div class="amt">' + money(d.amount) + '</div>' +
-      (d.stage === 'new' && dealLinks[d.id] ? '<button class="btn" data-act="confirm-booking" data-id="' + esc(dealLinks[d.id]) + '" style="margin-top:8px;width:100%">Принять</button>' : '') + '</div>';
+    const car = d.vehicle || db.contacts.find(c => c.id === d.contactId)?.company || 'Автомобиль не указан';
+    const master = masterNameForDeal(d.id);
+    const accept = d.stage === 'new' && dealLinks[d.id]
+      ? '<button class="btn m-accept" data-act="confirm-booking" data-id="' + esc(dealLinks[d.id]) + '">Принять</button>' : '';
+    return '<div class="m-deal" data-act="edit-deal" data-id="' + esc(d.id) + '" style="--c:' + (STAGE_COLOR[d.stage] || '#94A3B8') + '">' +
+      '<div class="m-deal-top"><span class="m-stage">' + esc(label) + '</span><span class="m-amt">' + money(d.amount) + '</span></div>' +
+      '<div class="m-title">' + esc(d.title) + '</div>' +
+      '<div class="m-meta">' + esc(contactName(d.contactId)) + ' · ' + esc(car) + '</div>' +
+      '<div class="m-meta">' + esc(orderTime(d.scheduledAt)) + (master ? ' · <b>' + esc(master) + '</b>' : '') + '</div>' +
+      accept + '</div>';
   }).join('');
   return '<header class="top"><h1>Заказы</h1><button class="btn" data-act="new-deal">Новая сделка</button></header>' +
-    '<div class="toolbar"><select class="search" aria-label="Этап заказов" data-order-filter>' + tabs + '</select></div>' +
+    '<div class="stage-chips">' + chips + '</div>' +
     (cards || '<div class="card empty">Пока пусто</div>');
 }
 function viewDealsDesktop() {
