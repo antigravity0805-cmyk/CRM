@@ -164,6 +164,9 @@ h1{font-size:28px}
 .m-meta b{color:#166534;font-weight:600}
 .m-accept{width:100%;margin-top:10px;background:#16A34A;border-color:#16A34A;color:#fff}
 .m-accept:hover{background:#15803D;border-color:#15803D}
+/* Who is signed in: a small label above the bottom bar on phones (the sidebar shows it on computers) */
+.who-chip{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 96px);z-index:30;background:#F0FDF4;border:1px solid #BBF7D0;color:#166534;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:600;white-space:nowrap;pointer-events:none;box-shadow:0 4px 12px -6px rgba(22,101,52,.35)}
+@media (min-width:761px){.who-chip{display:none}}
 /* Owner-only menu items */
 .owner-only[hidden]{display:none}
 /* Visual refresh */
@@ -788,10 +791,17 @@ function setMe() {
     while (b64.length % 4) b64 += '=';
     mail = JSON.parse(atob(b64)).email || mail;
   } catch (e) {}
+  const who = staffList.find(x => x.user_id === myUid);
+  const name = who ? who.display_name : mail;
+  const roleText = myRole === 'owner' ? 'владелец' : myRole === 'master' ? 'мастер' : 'нет роли';
+  const label = name + ' · ' + roleText;
   const m = document.getElementById('me-mail');
-  if (m) m.textContent = mail;
+  if (m) m.textContent = label;
   const av = document.getElementById('me-av');
-  if (av) av.textContent = mail[0].toUpperCase();
+  if (av) av.textContent = name[0].toUpperCase();
+  let chip = document.getElementById('who-chip');
+  if (!chip) { chip = document.createElement('div'); chip.id = 'who-chip'; chip.className = 'who-chip'; document.body.appendChild(chip); }
+  chip.textContent = label;
 }
 
 function viewLogin() {
@@ -814,7 +824,7 @@ function viewLogin() {
 function render() {
   document.querySelectorAll('.nav').forEach(b => b.setAttribute('aria-current', b.dataset.go === view ? 'page' : 'false'));
   const app = document.getElementById('app');
-  if (!session) { roleChecked = false; app.innerHTML = viewLogin(); return; }
+  if (!session) { roleChecked = false; document.getElementById('who-chip')?.remove(); app.innerHTML = viewLogin(); return; }
   setMe();
   document.querySelectorAll('.owner-only').forEach(b => { b.hidden = myRole !== 'owner'; b.style.display = myRole === 'owner' ? '' : 'none'; });
   if (!roleChecked) { roleChecked = true; loadRole().then(() => { if (mustChangePassword) showPasswordChange(); render(); loadStaffData(); }).catch(() => {}); }
@@ -886,6 +896,7 @@ async function loadStaffData() {
     assignedBookings = bk;
     dealLinks = {};
     dl.forEach(d => { dealLinks[d.id] = d.booking_id; });
+    setMe();
     if (view === 'deals' || view === 'staff') render();
   } catch (e) { console.error('staff load failed', e); }
 }
