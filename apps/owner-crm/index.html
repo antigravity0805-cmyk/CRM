@@ -579,8 +579,8 @@ const MAP = {
     from: r => ({id: r.id, title: r.title, contactId: r.contact_id || '', amount: Number(r.amount) || 0, stage: r.stage, vehicle: r.vehicle || '', scheduledAt: r.scheduled_at || ''})
   },
   tasks: {
-    to: t => ({id: t.id, title: t.title, due: t.due || null, done: !!t.done, contact_id: t.contactId || null}),
-    from: r => ({id: r.id, title: r.title, due: r.due || '', done: !!r.done, contactId: r.contact_id || ''})
+    to: t => ({id: t.id, title: t.title, due: t.due || null, done: !!t.done, contact_id: t.contactId || null, assigned_to: t.assignedTo || null}),
+    from: r => ({id: r.id, title: r.title, due: r.due || '', done: !!r.done, contactId: r.contact_id || '', assignedTo: r.assigned_to || ''})
   }
 };
 
@@ -1181,7 +1181,7 @@ function viewDealsDesktop() {
 function taskRow(t) {
   const late = !t.done && t.due && t.due < todayISO();
   return `<div class="task ${t.done ? 'done' : ''}">
-    <input type="checkbox" data-act="toggle-task" data-id="${t.id}" ${t.done ? 'checked' : ''} ${myRole === 'master' ? 'disabled' : ''} aria-label="Выполнено">
+    <input type="checkbox" data-act="toggle-task" data-id="${t.id}" ${t.done ? 'checked' : ''} ${myRole === 'master' && t.assignedTo !== myUid ? 'disabled' : ''} aria-label="Выполнено">
     <div style="flex:1;min-width:0"><span>${esc(t.title)}</span>
       <div class="muted" style="font-size:13px">${esc(contactName(t.contactId))}</div></div>
     <span class="tag ${late ? 'late' : ''}">${late ? 'Просрочено · ' : ''}${fmtDate(t.due)}</span>
@@ -1281,6 +1281,7 @@ function dealDialog(id) {
     </div>`);
 }
 
+function t_assigned(id) { const t = db.tasks.find(x => x.id === id); return t ? (t.assignedTo || '') : ''; }
 function taskDialog(id) {
   const t = db.tasks.find(x => x.id === id) || {title:'', due: todayISO(), contactId: db.contacts[0]?.id};
   openDialog(`
@@ -1288,6 +1289,7 @@ function taskDialog(id) {
     <label>Что нужно сделать<input id="f-title" value="${esc(t.title)}" placeholder="Например, перезвонить клиенту"></label>
     <label>Срок<input id="f-due" type="date" value="${t.due || ''}"></label>
     <label>Клиент${dd('f-contact', [['', 'Без клиента']].concat(db.contacts.map(c => [c.id, c.name])), t.contactId)}</label>
+    ${myRole === 'owner' ? '<label>Мастер' + dd('f-master', [['', 'Не назначена']].concat(staffList.filter(x => x.role === 'master').map(x => [x.user_id, x.display_name])), t.assignedTo || '') + '</label>' : ''}
     <div class="row">
       ${id ? '<button class="btn danger" data-act="del-task">Удалить</button>' : ''}
       <span class="grow"></span>
@@ -1346,7 +1348,7 @@ function onAction(act, el) {
     case 'save-task': {
       const title = val('f-title');
       if (!title) return;
-      const data = {title, due: val('f-due') || '', contactId: val('f-contact')};
+      const data = {title, due: val('f-due') || '', contactId: val('f-contact'), assignedTo: document.getElementById('f-master') ? val('f-master') : (t_assigned(id))};
       if (id) Object.assign(db.tasks.find(t => t.id === id), data);
       else db.tasks.push({id: uid(), done: false, ...data});
       break;
@@ -1358,6 +1360,12 @@ function onAction(act, el) {
     }
     case 'toggle-task': {
       const t = db.tasks.find(x => x.id === id);
+      if (t && myRole === 'master') {
+        sb('POST', 'rpc/master_set_task_done', {p_task: id, p_done: el.checked})
+          .then(() => loadRemote())
+          .catch(() => uiAlert('Эта задача вам не назначена'));
+        break;
+      }
       if (t) t.done = el.checked;
       break;
     }
