@@ -167,6 +167,23 @@ h1{font-size:28px}
 /* Who is signed in: a small label above the bottom bar on phones (the sidebar shows it on computers) */
 .who-chip{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 96px);z-index:30;background:#F0FDF4;border:1px solid #BBF7D0;color:#166534;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:600;white-space:nowrap;pointer-events:none;box-shadow:0 4px 12px -6px rgba(22,101,52,.35)}
 @media (min-width:761px){.who-chip{display:none}}
+/* Statistics */
+.st-card{display:grid;gap:14px;padding:16px}
+.st-total b{display:block;font-size:26px;font-weight:700;color:#14532D;font-variant-numeric:tabular-nums}
+.st-total span{font-size:13px;color:#64748B}
+.st-cols{display:flex;align-items:stretch;gap:10px;height:160px}
+.st-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.st-col b{font-size:12px;color:#0E1B2C;font-variant-numeric:tabular-nums;white-space:nowrap}
+.st-bar-wrap{width:100%;flex:1;display:flex;align-items:flex-end}
+.st-bar{width:100%;max-width:56px;margin:0 auto;border-radius:12px 12px 6px 6px;background:linear-gradient(180deg,#34D399,#16A34A);box-shadow:0 10px 18px -12px rgba(22,163,74,.7);transform-origin:bottom;animation:st-grow .7s cubic-bezier(.2,.8,.2,1) both}
+.st-col span{font-size:12px;color:#64748B;text-align:center;white-space:nowrap}
+.st-title{font-size:12px;font-weight:600;color:#64748B;text-transform:uppercase;letter-spacing:.05em}
+.st-row{display:grid;grid-template-columns:minmax(70px,auto) 1fr auto;gap:8px;align-items:center;font-size:14px}
+.st-row small{grid-column:1/-1;color:#94A3B8;font-size:12px;margin-top:-4px}
+.st-line{height:8px;background:#F1F5F9;border-radius:99px;overflow:hidden}
+.st-line i{display:block;height:100%;background:#16A34A;border-radius:99px}
+@keyframes st-grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@media (prefers-reduced-motion:reduce){.st-bar{animation:none}}
 /* Owner-only menu items */
 .owner-only[hidden]{display:none}
 /* Visual refresh */
@@ -1117,6 +1134,54 @@ function pendingRow(b) {
     '<button class="btn" data-act="confirm-booking" data-id="' + esc(b.id) + '">Принять</button></div>';
 }
 
+// ----- Statistics: revenue of finished orders for the last 3 months -----
+const ALMATY_MS = 5 * 3600 * 1000; // Asia/Almaty is UTC+5 all year
+const monthOfDate = iso => new Date(new Date(iso).getTime() + ALMATY_MS).toISOString().slice(0, 7);
+function monthKeys(n) {
+  const now = new Date(Date.now() + ALMATY_MS);
+  const keys = [];
+  for (let i = n - 1; i >= 0; i--) keys.push(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1)).toISOString().slice(0, 7));
+  return keys;
+}
+function monthLabel(key) {
+  const [y, m] = key.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleString('ru-RU', {month: 'short', timeZone: 'UTC'}).replace('.', '');
+}
+function statsBlock() {
+  const keys = monthKeys(3);
+  // finished orders in the last 3 months (by appointment date); a master's db holds only his own orders
+  const inRange = db.deals.filter(d => d.stage === 'done' && d.scheduledAt && keys.includes(monthOfDate(d.scheduledAt)));
+  const sumOf = list => list.reduce((t, d) => t + (d.amount || 0), 0);
+  const sums = keys.map(k => sumOf(inRange.filter(d => monthOfDate(d.scheduledAt) === k)));
+  const counts = keys.map(k => inRange.filter(d => monthOfDate(d.scheduledAt) === k).length);
+  const total = sumOf(inRange);
+  const cnt = inRange.length;
+  const avg = cnt ? Math.round(total / cnt) : 0;
+  const max = Math.max(...sums, 1);
+  const bars = keys.map((k, i) =>
+    '<div class="st-col"><b>' + money(sums[i]) + '</b><div class="st-bar-wrap"><div class="st-bar" style="height:' +
+    Math.max(4, Math.round(sums[i] / max * 100)) + '%"></div></div><span>' + esc(monthLabel(k)) + ' · ' + counts[i] + '</span></div>'
+  ).join('');
+  let byMaster = '';
+  if (myRole === 'owner') {
+    const rows = staffList.filter(x => x.role === 'master').map(m => {
+      const mine = inRange.filter(d => {
+        const bk = assignedBookings.find(b => b.id === dealLinks[d.id]);
+        return bk && bk.assigned_to === m.user_id;
+      });
+      return {name: m.display_name, sum: sumOf(mine), n: mine.length};
+    });
+    const top = Math.max(...rows.map(r => r.sum), 1);
+    byMaster = '<div class="st-title">По мастерам</div>' + (rows.length
+      ? rows.map(r => '<div class="st-row"><span>' + esc(r.name) + '</span><div class="st-line"><i style="width:' +
+          Math.round(r.sum / top * 100) + '%"></i></div><b>' + money(r.sum) + '</b><small>' + r.n + ' заказов</small></div>').join('')
+      : '<div class="muted">Мастеров пока нет</div>');
+  }
+  return '<div class="group">Выручка за 3 месяца</div><div class="card st-card">' +
+    '<div class="st-total"><b>' + money(total) + '</b><span>' + cnt + ' заказов · средний чек ' + money(avg) + '</span></div>' +
+    '<div class="st-cols">' + bars + '</div>' + byMaster + '</div>';
+}
+
 function viewDashboard() {
   const today = bookingDay(new Date());
   const open = db.deals.filter(d => d.stage !== 'done');
@@ -1164,7 +1229,7 @@ function viewDashboard() {
     open.length + ' открытых заказов</span></div><div class="card hero-side"><small>Выдано заказов</small><b>' +
     money(issued.reduce((s,d) => s + Number(d.amount || 0),0)) + '</b><span class="muted">' +
     issued.length + ' заказов · ' + db.contacts.length + ' клиентов</span></div></div>' +
-    '<div class="group">Этапы заказов</div><div class="card funnel">' +
+    statsBlock() + '<div class="group">Этапы заказов</div><div class="card funnel">' +
     donutHTML +
     counts.map(x => '<div class="frow"><span>' + esc(x.label) + '</span><div class="ftrack">' +
       '<div class="fbar" style="--c:' + STAGE_COLOR[x.key] + ';width:' + Math.round(x.n/max*100) +
@@ -1270,6 +1335,8 @@ const dlgBody = document.getElementById('dlgBody');
 function openDialog(html, bind) {
   dlgBody.innerHTML = html;
   dlg.showModal();
+  // on phones the browser focuses the first field and opens the keyboard: remove the focus, the user taps the field himself
+  if (matchMedia('(max-width:760px)').matches && document.activeElement) document.activeElement.blur();
   if (bind) bind(dlgBody);
 }
 const contactOptions = sel => db.contacts.map(c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
