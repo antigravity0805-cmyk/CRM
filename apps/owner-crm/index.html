@@ -1083,7 +1083,9 @@ document.addEventListener('click', async e => {
     await loadDashboardBookings();
   } catch (err) {
     btn.disabled = false;
-    uiAlert('Не удалось подтвердить запись: ' + err.message);
+    const taken = String(err.message).includes('already_taken');
+    uiAlert(taken ? 'Эту заявку уже принял другой сотрудник. Список обновлён.' : 'Не удалось подтвердить запись: ' + err.message);
+    if (taken) loadRemote();
   }
 });
 
