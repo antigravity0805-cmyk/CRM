@@ -184,6 +184,23 @@ h1{font-size:28px}
 .st-line i{display:block;height:100%;background:#16A34A;border-radius:99px}
 @keyframes st-grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
 @media (prefers-reduced-motion:reduce){.st-bar{animation:none}}
+/* Revenue view (like the budget app): period tabs, donut, comparison, category list */
+.st-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.st-tabs::-webkit-scrollbar{display:none}
+.st-tab{flex:0 0 auto;border:1px solid #E2E8F0;background:#fff;border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;color:#475569;cursor:pointer}
+.st-tab.on{background:#16A34A;border-color:#16A34A;color:#fff}
+.st-donut{display:flex;justify-content:center;padding:4px 0}
+.st-donut .dcenter b{font-size:20px;white-space:nowrap}
+.st-compare{font-size:14px;line-height:1.4;color:#166534;background:#F0FDF4;border:1px solid #BBF7D0;border-radius:12px;padding:10px 12px}
+.st-compare b{font-weight:700}
+.st-legend{display:grid;gap:12px}
+.st-cat{display:grid;grid-template-columns:12px 1fr auto auto;gap:4px 10px;align-items:center;font-size:14px}
+.st-cat i{width:12px;height:12px;border-radius:4px}
+.st-cat span{color:#334155;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st-cat em{font-style:normal;color:#94A3B8;font-size:12px}
+.st-cat b{font-variant-numeric:tabular-nums}
+.st-bar2{grid-column:2/-1;height:6px;background:#F1F5F9;border-radius:99px;overflow:hidden}
+.st-bar2 u{display:block;height:100%;border-radius:99px}
 /* Owner-only menu items */
 .owner-only[hidden]{display:none}
 /* Visual refresh */
@@ -1057,6 +1074,14 @@ function uiAlert(text, title = 'Внимание') { return uiDialog({title, tex
 // plays the fade-out animation, then removes the window
 function fadeOut(el) { el.classList.add('ui-out'); setTimeout(() => el.remove(), 220); }
 
+// Revenue: the period tabs
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-stat-period]');
+  if (!t) return;
+  statsPeriod = t.dataset.statPeriod;
+  render();
+});
+
 // Mobile orders: the stage chips
 document.addEventListener('click', e => {
   const chip = e.target.closest('[data-stage-chip]');
@@ -1147,25 +1172,56 @@ function monthLabel(key) {
   const [y, m] = key.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, 1)).toLocaleString('ru-RU', {month: 'short', timeZone: 'UTC'}).replace('.', '');
 }
+let statsPeriod = 'month'; // month | prev | 3m | year
+const STAT_COLORS = ['#16A34A', '#22C55E', '#4ADE80', '#0EA5E9', '#14B8A6', '#84CC16', '#94A3B8'];
 function statsBlock() {
-  const keys = monthKeys(3);
-  // finished orders in the last 3 months (by appointment date); a master's db holds only his own orders
-  const inRange = db.deals.filter(d => d.stage === 'done' && d.scheduledAt && keys.includes(monthOfDate(d.scheduledAt)));
+  const keys12 = monthKeys(12);
+  const curKey = keys12[11], prevKey = keys12[10];
+  const finishedIn = keys => db.deals.filter(d => d.stage === 'done' && d.scheduledAt && keys.includes(monthOfDate(d.scheduledAt)));
   const sumOf = list => list.reduce((t, d) => t + (d.amount || 0), 0);
-  const sums = keys.map(k => sumOf(inRange.filter(d => monthOfDate(d.scheduledAt) === k)));
-  const counts = keys.map(k => inRange.filter(d => monthOfDate(d.scheduledAt) === k).length);
-  const total = sumOf(inRange);
-  const cnt = inRange.length;
-  const avg = cnt ? Math.round(total / cnt) : 0;
-  const max = Math.max(...sums, 1);
-  const bars = keys.map((k, i) =>
-    '<div class="st-col"><b>' + money(sums[i]) + '</b><div class="st-bar-wrap"><div class="st-bar" style="height:' +
-    Math.max(4, Math.round(sums[i] / max * 100)) + '%"></div></div><span>' + esc(monthLabel(k)) + ' · ' + counts[i] + '</span></div>'
-  ).join('');
+  const periodKeys = {month: [curKey], prev: [prevKey], '3m': keys12.slice(-3), year: keys12}[statsPeriod];
+  const list = finishedIn(periodKeys);
+  const total = sumOf(list);
+  // the comparison is always: this month against last month
+  const curSum = sumOf(finishedIn([curKey])), prevSum = sumOf(finishedIn([prevKey]));
+  const diff = curSum - prevSum;
+  const pct = prevSum ? Math.round(Math.abs(diff) / prevSum * 100) : null;
+  const compare = diff > 0
+    ? 'Заработали на <b>' + money(diff) + '</b> больше, чем в прошлом месяце' + (pct !== null ? ' (+' + pct + '%)' : '')
+    : diff < 0
+      ? 'Заработали на <b>' + money(-diff) + '</b> меньше, чем в прошлом месяце' + (pct !== null ? ' (−' + pct + '%)' : '')
+      : 'Столько же, сколько в прошлом месяце';
+  // categories = services; the smallest ones are grouped into "Другое"
+  const byName = {};
+  list.forEach(d => { const k = d.title || 'Без названия'; byName[k] = (byName[k] || 0) + (d.amount || 0); });
+  let cats = Object.entries(byName).sort((a, b) => b[1] - a[1]);
+  if (cats.length > 6) cats = cats.slice(0, 5).concat([['Другое', cats.slice(5).reduce((t, c) => t + c[1], 0)]]);
+  const sum = total || 1;
+  const R = 70, C = 2 * Math.PI * R;
+  let acc = 0;
+  const arcs = cats.map(([k, v], i) => {
+    const len = v / sum * C;
+    const arc = len > 0 ? '<circle class="darc" r="' + R + '" cx="90" cy="90" stroke="' + STAT_COLORS[i % STAT_COLORS.length] +
+      '" stroke-dasharray="' + len.toFixed(2) + ' ' + (C - len).toFixed(2) + '" stroke-dashoffset="' + (-acc).toFixed(2) + '"></circle>' : '';
+    acc += len;
+    return arc;
+  }).join('');
+  const periodTabs = [['month', 'Месяц'], ['prev', 'Прошлый месяц'], ['3m', '3 месяца'], ['year', 'Год']].map(([k, l]) =>
+    '<button class="st-tab' + (statsPeriod === k ? ' on' : '') + '" data-stat-period="' + k + '">' + l + '</button>').join('');
+  const periodName = {month: 'этот месяц', prev: 'прошлый месяц', '3m': 'за 3 месяца', year: 'за год'}[statsPeriod];
+  const legend = cats.length
+    ? cats.map(([k, v], i) => {
+        const share = Math.round(v / sum * 100);
+        return '<div class="st-cat"><i style="background:' + STAT_COLORS[i % STAT_COLORS.length] + '"></i><span>' + esc(k) +
+          '</span><em>' + share + '%</em><b>' + money(v) + '</b><div class="st-bar2"><u style="width:' + share + '%;background:' +
+          STAT_COLORS[i % STAT_COLORS.length] + '"></u></div></div>';
+      }).join('')
+    : '<div class="muted" style="text-align:center;padding:12px 0">За этот период заказов нет</div>';
+  // the owner also sees the split by masters
   let byMaster = '';
   if (myRole === 'owner') {
     const rows = staffList.filter(x => x.role === 'master').map(m => {
-      const mine = inRange.filter(d => {
+      const mine = list.filter(d => {
         const bk = assignedBookings.find(b => b.id === dealLinks[d.id]);
         return bk && bk.assigned_to === m.user_id;
       });
@@ -1177,9 +1233,13 @@ function statsBlock() {
           Math.round(r.sum / top * 100) + '%"></i></div><b>' + money(r.sum) + '</b><small>' + r.n + ' заказов</small></div>').join('')
       : '<div class="muted">Мастеров пока нет</div>');
   }
-  return '<div class="group">Выручка за 3 месяца</div><div class="card st-card">' +
-    '<div class="st-total"><b>' + money(total) + '</b><span>' + cnt + ' заказов · средний чек ' + money(avg) + '</span></div>' +
-    '<div class="st-cols">' + bars + '</div>' + byMaster + '</div>';
+  return '<div class="group">Выручка</div><div class="card st-card">' +
+    '<div class="st-tabs">' + periodTabs + '</div>' +
+    '<div class="st-donut"><div class="dwrap"><svg class="dsvg" viewBox="0 0 180 180">' +
+    '<circle class="dbase" r="' + R + '" cx="90" cy="90"></circle><g transform="rotate(-90 90 90)">' + arcs + '</g></svg>' +
+    '<div class="dcenter"><b>' + money(total) + '</b><span>' + periodName + '</span></div></div></div>' +
+    '<div class="st-compare">' + compare + '</div>' +
+    '<div class="st-legend">' + legend + '</div>' + byMaster + '</div>';
 }
 
 function viewDashboard() {
