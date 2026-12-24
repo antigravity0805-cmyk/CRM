@@ -958,6 +958,25 @@ document.addEventListener('visibilitychange', () => {
   if (session && document.visibilityState === 'visible') loadDashboardBookings();
 });
 
+// Styled yes/no dialog; resolves to true when the user presses the confirm button
+function askConfirm(title, okText) {
+  return new Promise(resolve => {
+    const wrap = document.createElement('div');
+    wrap.className = 'master-pick';
+    wrap.innerHTML = '<div class="master-pick-box"><h3>' + esc(title) + '</h3>' +
+      '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:6px">' +
+      '<button class="btn ghost" data-ok="0">Отмена</button>' +
+      '<button class="btn" data-ok="1">' + esc(okText) + '</button></div></div>';
+    wrap.addEventListener('click', e => {
+      const b = e.target.closest('button[data-ok]');
+      if (!b) return;
+      wrap.remove();
+      resolve(b.dataset.ok === '1');
+    });
+    document.body.appendChild(wrap);
+  });
+}
+
 // Owner picks the master who will do the job; resolves to the master's user id or null
 function askMaster(masters) {
   return new Promise(resolve => {
@@ -1257,7 +1276,7 @@ function onAction(act, el) {
     case 'add-staff': return addStaffFromForm();
     case 'edit-task': return taskDialog(id);
     case 'login': return doLogin();
-    case 'logout': return confirm('Выйти из CRM?') && logout();
+    case 'logout': return askConfirm('Выйти из CRM?', 'Выйти').then(ok => { if (ok) logout(); });
     case 'close': return closeDlg();
     case 'save-contact': {
       const name = val('f-name');
