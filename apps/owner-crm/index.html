@@ -880,6 +880,15 @@ function canMoveDeal(dealId) {
   return !!bk && bk.assigned_to === myUid;
 }
 
+// A master saves his own order through the server (the database checks it is his)
+function updateDealAsMaster(dealId, data) {
+  sb('POST', 'rpc/master_update_deal', {
+    p_deal: dealId, p_title: data.title, p_vehicle: data.vehicle || '', p_amount: data.amount || 0,
+    p_scheduled: data.scheduledAt || null, p_stage: data.stage
+  }).then(() => loadRemote())
+    .catch(err => uiAlert('Не удалось сохранить заказ: ' + err.message));
+}
+
 // ----- Staff (owner) and who serves which order -----
 let staffList = [], assignedBookings = [], dealLinks = {}; // dealLinks: deal id -> booking id
 const whenLabel = iso => new Date(iso).toLocaleString('ru-RU', {timeZone: BOOKING_ZONE, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
@@ -1326,7 +1335,7 @@ function dealDialog(id) {
     ${id && dealLinks[id] && myRole === 'owner' ? '<label>Мастер' + dd('f-master', [['', 'Не назначен']].concat(staffList.filter(x => x.role === 'master').map(x => [x.user_id, x.display_name])), currentMasterOf(id)) + '</label>' : ''}
     <label>Этап${dd('f-stage', STAGES, d.stage)}</label>
     <div class="row">
-      ${id ? '<button class="btn danger" data-act="del-deal">Удалить</button>' : ''}
+      ${id && myRole === 'owner' ? '<button class="btn danger" data-act="del-deal">Удалить</button>' : ''}
       <span class="grow"></span>
       <button class="btn ghost" data-act="close">Отмена</button>
       <button class="btn" data-act="save-deal" data-id="${id || ''}">Сохранить</button>
@@ -1359,7 +1368,7 @@ function onAction(act, el) {
     case 'new-contact': return contactDialog();
     case 'edit-contact': return contactDialog(id);
     case 'new-deal': return myRole === 'owner' ? dealDialog() : uiAlert('Новые заказы создаёт владелец');
-    case 'edit-deal': return myRole === 'owner' ? dealDialog(id) : uiAlert('Заказ меняет владелец. Этап можно поменять перетаскиванием, если заказ ваш.');
+    case 'edit-deal': return canMoveDeal(id) ? dealDialog(id) : uiAlert('Этот заказ не ваш. Его можно открыть после принятия заявки.');
     case 'new-task': return taskDialog();
     case 'toggle-pass': {
       const inp = document.getElementById('l-pass');
@@ -1397,6 +1406,7 @@ function onAction(act, el) {
       const data = {title, contactId: val('f-contact'), amount: Number(val('f-amount')) || 0, stage: val('f-stage'), vehicle: val('f-vehicle'), scheduledAt: val('f-scheduled') ? new Date(val('f-scheduled')).toISOString() : ''};
       const newMaster = document.getElementById('f-master') ? val('f-master') : '';
       if (id && newMaster && newMaster !== currentMasterOf(id)) setDealMaster(id, newMaster);
+      if (id && myRole === 'master') { updateDealAsMaster(id, data); break; }
       if (id) Object.assign(db.deals.find(d => d.id === id), data);
       else db.deals.push({id: uid(), ...data});
       break;
